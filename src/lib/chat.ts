@@ -30,13 +30,27 @@ export interface ChatMessage {
   rawId: number;
   replyTo: number;
   reply?: ChatReply | null;
-  kind: "text" | "voice";
+  kind: ChatKind;
+  /** Карточка аниме или подборки */
+  share: ChatShare | null;
   audioMs: number;
   wave: string;
   editedAt: number;
   deleted: boolean;
   reactions: ChatReaction[];
 }
+
+export type ChatKind = "text" | "voice" | "anime" | "collection";
+
+export interface ChatShareTitle {
+  id: string;
+  title: string;
+  poster?: string;
+}
+
+export type ChatShare =
+  | { type: "anime"; anime: ChatShareTitle & { year?: number; kind?: string } }
+  | { type: "collection"; name: string; total: number; items: ChatShareTitle[] };
 
 export interface ChatReaction {
   emoji: string;
@@ -48,7 +62,7 @@ export interface ChatReply {
   id: number;
   nickname: string;
   text: string;
-  kind: "text" | "voice";
+  kind: ChatKind;
   deleted: boolean;
 }
 
@@ -68,7 +82,8 @@ interface ServerChatMessage {
   frameId?: string;
   replyTo?: number;
   reply?: ChatReply | null;
-  kind?: "text" | "voice";
+  kind?: ChatKind;
+  share?: ChatShare | null;
   audioMs?: number;
   wave?: string;
   editedAt?: number;
@@ -136,6 +151,7 @@ async function poll(): Promise<void> {
         editedAt: patch.e,
         deleted: patch.d,
         body: patch.d ? "" : patch.b !== undefined ? patch.b : item.body,
+        share: patch.d ? null : item.share,
       };
     });
     if (changed) items = next;
@@ -183,6 +199,7 @@ export function useChatMessages(): ChatMessage[] {
     replyTo: item.replyTo ?? 0,
     reply: item.reply,
     kind: item.kind ?? "text",
+    share: item.share ?? null,
     audioMs: item.audioMs ?? 0,
     wave: item.wave ?? "",
     editedAt: item.editedAt ?? 0,
@@ -198,6 +215,14 @@ export async function sendChatMessage(text: string, tagId?: string, replyTo?: nu
   const reply = await call<{ error?: string }>("/api/chat", { body: clean, tagId, replyTo });
   await poll();
   return reply?.error ?? null;
+}
+
+/** Поделиться аниме или подборкой: в чате появится карточка */
+export async function sendChatShare(share: ChatShare, tagId?: string, replyTo?: number): Promise<string | null> {
+  const reply = await call<{ error?: string }>("/api/chat", { action: "share", share, tagId, replyTo });
+  await poll();
+  if (!reply) return "Нет связи — попробуйте ещё раз";
+  return reply.error ?? null;
 }
 
 /** Поставить/снять реакцию. Сразу обновляет ленту, не дожидаясь опроса. */

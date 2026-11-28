@@ -24,16 +24,30 @@ export interface ChatMessageRow {
   frameId?: string;
   /** id сообщения, на которое это — ответ (0 — не ответ) */
   replyTo: number;
-  kind: "text" | "voice";
+  kind: ChatKind;
+  /** Карточка аниме или подборки (только для kind = anime / collection) */
+  share?: ChatShare | null;
   audioMs: number;
   /** Пики голосовой дорожки: строка цифр 0–9 */
   wave: string;
   editedAt: number;
   deleted: boolean;
   /** Цитата исходного сообщения (подставляется в `decorate`) */
-  reply?: { id: number; nickname: string; text: string; kind: "text" | "voice"; deleted: boolean } | null;
+  reply?: { id: number; nickname: string; text: string; kind: ChatKind; deleted: boolean } | null;
   reactions?: ChatReaction[];
 }
+
+export type ChatKind = "text" | "voice" | "anime" | "collection";
+
+export interface ChatShareTitle {
+  id: string;
+  title: string;
+  poster?: string;
+}
+
+export type ChatShare =
+  | { type: "anime"; anime: ChatShareTitle & { year?: number; kind?: string } }
+  | { type: "collection"; name: string; total: number; items: ChatShareTitle[] };
 
 export interface ChatReaction {
   emoji: string;
@@ -49,6 +63,99 @@ export const EDIT_WINDOW_MS = 15 * 60_000;
 const VOICE_MIMES = ["audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/aac"];
 
 const MAX_BODY = 300;
+const SHARE_ITEMS_MAX = 24;
+const SHARE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
+/** Постеры только с тех CDN, что разрешены для картинок сайта (next.config) */
+const POSTER_HOSTS = new Set([
+  "shikimori.io",
+  "www.shikimori.one",
+  "shikimori.one",
+  "st.kp.yandex.net",
+  "i.kodikres.com",
+  "kodik-res.com",
+  "anilibria.top",
+  "cdn.anilibria.top",
+]);
+
+const KINDS: readonly string[] = ["text", "voice", "anime", "collection"];
+const kindOf = (value: unknown): ChatKind => (KINDS.includes(String(value)) ? (String(value) as ChatKind) : "text");
+
+/** Однострочный текст без управляющих символов */
+function plain(value: unknown, max: number): string {
+  if (typeof value !== "string") return "";
+  return value.replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+}
+
+function posterUrl(value: unknown): string | undefined {
+  if (typeof value !== "string" || !value || value.length > 500) return undefined;
+  if (value.startsWith("/") && !value.startsWith("//")) return /^\/[\w\-./%]+$/.test(value) ? value : undefined;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || !POSTER_HOSTS.has(url.hostname) || url.username || url.password) return undefined;
+    return url.toString();
+  } catch {
+    return undefined;
+  }
+}
+
+function shareTitle(value: unknown): ChatShareTitle | null {
+  if (!value || typeof value !== "object") return null;
+  const source = value as Record<string, unknown>;
+  const id = typeof source.id === "string" && SHARE_ID_RE.test(source.id) ? source.id : "";
+  const title = plain(source.title, 120);
+  if (!id || !title) return null;
+  const poster = posterUrl(source.poster);
+  return poster ? { id, title, poster } : { id, title };
+}
+
+/** Проверка карточки из браузера: только известные поля, длины, CDN постеров */
+export function cleanShare(value: unknown): ChatShare | null {
+  if (!value || typeof value !== "object") return null;
+  const source = value as Record<string, unknown>;
+  if (source.type === "anime") {
+    const base = shareTitle(source.anime);
+    if (!base) return null;
+    const raw = (source.anime ?? {}) as Record<string, unknown>;
+    const year = Math.trunc(Number(raw.year));
+    const kind = typeof raw.kind === "string" && /^[a-z_]{2,16}$/.test(raw.kind) ? raw.kind : undefined;
+    return {
+      type: "anime",
+      anime: { ...base, ...(year >= 1917 && year <= 2100 ? { year } : {}), ...(kind ? { kind } : {}) },
+    };
+  }
+  if (source.type === "collection") {
+    const name = plain(source.name, 48);
+    const list = Array.isArray(source.items) ? source.items : [];
+    const seen = new Set<string>();
+    const items: ChatShareTitle[] = [];
+    for (const entry of list) {
+      const item = shareTitle(entry);
+      if (!item || seen.has(item.id)) continue;
+      seen.add(item.id);
+      items.push(item);
+      if (items.length >= SHARE_ITEMS_MAX) break;
+    }
+    if (!name || !items.length) return null;
+    const totalRaw = Math.trunc(Number(source.total));
+    const total = Math.min(Math.max(Number.isFinite(totalRaw) ? totalRaw : 0, items.length), 1000);
+    return { type: "collection", name, total, items };
+  }
+  return null;
+}
+
+function parseShare(raw: string): ChatShare | null {
+  if (!raw) return null;
+  try {
+    return cleanShare(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
+/** Текст-подпись карточки: для цитат, уведомлений и старых клиентов */
+function shareLabel(share: ChatShare): string {
+  return share.type === "anime" ? `🎬 ${share.anime.title}` : `📚 Подборка «${share.name}»`;
+}
 const TAG_ID_RE = /^[A-Za-z0-9_-]{0,40}$/;
 
 export function addChatMessage(
@@ -81,6 +188,34 @@ export function addChatMessage(
 
 function blankRow(row: Pick<ChatMessageRow, "id" | "userId" | "nickname" | "tagId" | "body" | "createdAt"> & Partial<ChatMessageRow>): ChatMessageRow {
   return { replyTo: 0, kind: "text", audioMs: 0, wave: "", editedAt: 0, deleted: false, ...row };
+}
+
+/** Карточка «аниме» или «подборка»; лимит частоты общий с текстом */
+export function addShareMessage(
+  db: Database,
+  userId: number,
+  nickname: string,
+  input: { share: unknown; tagId?: string; replyTo?: number },
+  now = Date.now(),
+): ChatResult<ChatMessageRow> {
+  const share = cleanShare(input.share);
+  if (!share) return fail("Не удалось прочитать карточку", "invalid");
+  const tagId = input.tagId && TAG_ID_RE.test(input.tagId) ? input.tagId : "";
+  const recent = num(
+    db.prepare("SELECT COUNT(*) AS c FROM chat_messages WHERE user_id = ? AND created_at > ?").get(userId, now - 60_000)?.c,
+  );
+  if (recent >= 10) return fail("Слишком часто — подождите немного", "rate_limit");
+  const replyTo = validReply(db, input.replyTo);
+  const body = shareLabel(share).slice(0, MAX_BODY);
+  const info = db
+    .prepare(
+      "INSERT INTO chat_messages (user_id, nickname, tag_id, body, created_at, reply_to, kind, payload) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    )
+    .run(userId, nickname, tagId, body, now, replyTo, share.type, JSON.stringify(share));
+  return {
+    ok: true,
+    value: blankRow({ id: num(info.lastInsertRowid), userId, nickname, tagId, body, createdAt: now, replyTo, kind: share.type, share }),
+  };
 }
 
 /** Ответить можно только на существующее сообщение */
@@ -141,7 +276,7 @@ export function editChatMessage(db: Database, userId: number, id: number, bodyRa
   const row = db.prepare("SELECT user_id, kind, created_at, deleted_at FROM chat_messages WHERE id = ?").get(id);
   if (!row || num(row.deleted_at)) return fail("Сообщение не найдено", "not_found");
   if (num(row.user_id) !== userId) return fail("Это чужое сообщение", "forbidden");
-  if (str(row.kind) !== "text") return fail("Голосовое изменить нельзя", "invalid");
+  if (str(row.kind) !== "text") return fail(str(row.kind) === "voice" ? "Голосовое изменить нельзя" : "Карточку изменить нельзя", "invalid");
   if (now - num(row.created_at) > EDIT_WINDOW_MS) return fail("Править можно в течение 15 минут", "expired");
   const body = bodyRaw.trim();
   if (!body) return fail("Напишите сообщение", "invalid");
@@ -155,7 +290,7 @@ export function deleteChatMessage(db: Database, userId: number, isAdminUser: boo
   const row = db.prepare("SELECT user_id, deleted_at FROM chat_messages WHERE id = ?").get(id);
   if (!row || num(row.deleted_at)) return fail("Сообщение не найдено", "not_found");
   if (num(row.user_id) !== userId && !isAdminUser) return fail("Это чужое сообщение", "forbidden");
-  db.prepare("UPDATE chat_messages SET deleted_at = ?, body = '' WHERE id = ?").run(now, id);
+  db.prepare("UPDATE chat_messages SET deleted_at = ?, body = '', payload = '' WHERE id = ?").run(now, id);
   db.prepare("DELETE FROM chat_audio WHERE message_id = ?").run(id);
   db.prepare("DELETE FROM chat_reactions WHERE message_id = ?").run(id);
   return { ok: true, value: true };
@@ -197,7 +332,8 @@ export function listChatMessages(db: Database, limit = 60, afterId = 0): ChatMes
     body: str(row.deleted_at ? "" : row.body),
     createdAt: num(row.created_at),
     replyTo: num(row.reply_to),
-    kind: str(row.kind) === "voice" ? "voice" : "text",
+    kind: kindOf(row.kind),
+    share: !num(row.deleted_at) && (str(row.kind) === "anime" || str(row.kind) === "collection") ? parseShare(str(row.payload)) : null,
     audioMs: num(row.audio_ms),
     wave: str(row.wave),
     editedAt: num(row.edited_at),
@@ -241,7 +377,7 @@ export function decorate(db: Database, rows: ChatMessageRow[], viewerId = 0): Ch
         id: num(row.id),
         nickname: str(row.nickname),
         text: deleted ? "" : str(row.body).slice(0, 110),
-        kind: str(row.kind) === "voice" ? "voice" : "text",
+        kind: kindOf(row.kind),
         deleted,
       });
     }

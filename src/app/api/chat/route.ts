@@ -1,5 +1,6 @@
 import {
   addChatMessage,
+  addShareMessage,
   chatPatches,
   decorate,
   deleteChatMessage,
@@ -42,6 +43,15 @@ export const POST = route(
       result = editChatMessage(db, user!.id, id, String(body.body ?? ""));
     } else if (action === "delete") {
       result = deleteChatMessage(db, user!.id, isAdmin(user), id);
+    } else if (action === "share") {
+      const sent = addShareMessage(db, user!.id, user!.nickname, {
+        share: body.share,
+        tagId: typeof body.tagId === "string" ? body.tagId : undefined,
+        replyTo: Number(body.replyTo) || 0,
+      });
+      return sent.ok
+        ? json({ ok: true, message: sent.value }, 201)
+        : json({ error: sent.error, code: sent.code }, STATUS[sent.code] ?? 400);
     } else {
       const sent = addChatMessage(db, user!.id, user!.nickname, {
         body: String(body.body ?? ""),

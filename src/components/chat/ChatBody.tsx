@@ -6,7 +6,8 @@
  * Что умеет: ответы-цитаты с переходом к оригиналу, реакции, правка (15 минут)
  * и удаление своих сообщений, голосовые с волной и скоростью, эмодзи-панель,
  * @упоминания, ссылки, группировка по автору и разделители дней, кнопка
- * «к новым сообщениям». Данные и запросы — в `lib/chat`.
+ * «к новым сообщениям», меню «+» — поделиться аниме или подборкой
+ * (`ChatShare`). Данные и запросы — в `lib/chat`.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -23,9 +24,12 @@ import {
   editChatMessage,
   reactChatMessage,
   sendChatMessage,
+  sendChatShare,
   sendChatVoice,
   type ChatMessage,
+  type ChatShare,
 } from "@/lib/chat";
+import { AttachMenu, CollectionView, ShareCard, ShareSheet, type ShareMode } from "./ChatShare";
 import { useVoiceRecorder } from "./use-voice-recorder";
 import { fmtClock, VoiceBubble } from "./VoiceBubble";
 import "./chat.css";
@@ -130,6 +134,9 @@ export function ChatBody({ open, signedIn, myName, canModerate, tagId, messages 
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [pickerFor, setPickerFor] = useState<string | null>(null);
   const [emojiOpen, setEmojiOpen] = useState(false);
+  const [attachOpen, setAttachOpen] = useState(false);
+  const [sheet, setSheet] = useState<ShareMode | null>(null);
+  const [viewing, setViewing] = useState<{ share: Extract<ChatShare, { type: "collection" }>; author: string } | null>(null);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [stuck, setStuck] = useState(true);
@@ -177,16 +184,17 @@ export function ChatBody({ open, signedIn, myName, canModerate, tagId, messages 
 
   // ---------- закрытие всплывающих слоёв ----------
   useEffect(() => {
-    if (!menuFor && !pickerFor && !emojiOpen) return;
+    if (!menuFor && !pickerFor && !emojiOpen && !attachOpen) return;
     const close = (event: PointerEvent) => {
       if ((event.target as HTMLElement).closest(".agc-pop, .agc-tools, .agc-emoji-btn")) return;
       setMenuFor(null);
       setPickerFor(null);
       setEmojiOpen(false);
+      setAttachOpen(false);
     };
     document.addEventListener("pointerdown", close);
     return () => document.removeEventListener("pointerdown", close);
-  }, [menuFor, pickerFor, emojiOpen]);
+  }, [menuFor, pickerFor, emojiOpen, attachOpen]);
 
   // ---------- действия ----------
   const startReply = (message: ChatMessage) => {
@@ -259,6 +267,22 @@ export function ChatBody({ open, signedIn, myName, canModerate, tagId, messages 
     if (error) return flash(error);
     cancelCompose();
     if (!editing) window.setTimeout(() => toBottom(true), 60);
+  };
+
+  const sendShare = async (share: ChatShare): Promise<string | null> => {
+    if (!signedIn) return "Войдите, чтобы делиться в чате";
+    const error = await sendChatShare(share, tagId, reply?.rawId);
+    if (error) return error;
+    setReply(null);
+    window.setTimeout(() => toBottom(true), 60);
+    return null;
+  };
+
+  const openSheet = (mode: ShareMode) => {
+    setAttachOpen(false);
+    setEmojiOpen(false);
+    setEditing(null);
+    setSheet(mode);
   };
 
   const sendVoice = async () => {
@@ -395,9 +419,9 @@ export function ChatBody({ open, signedIn, myName, canModerate, tagId, messages 
 
                   <div className="agc-bubble-wrap">
                     <div
-                      className={`agc-bubble${big ? " is-big" : ""}${message.deleted ? " is-deleted" : ""}${message.kind === "voice" && !message.deleted ? " is-voice" : ""}`}
+                      className={`agc-bubble${big ? " is-big" : ""}${message.deleted ? " is-deleted" : ""}${message.kind === "voice" && !message.deleted ? " is-voice" : ""}${message.share && !message.deleted ? " is-card" : ""}`}
                       onClick={(event) => {
-                        if ((event.target as HTMLElement).closest("a,button,.agc-voice")) return;
+                        if ((event.target as HTMLElement).closest("a,button,.agc-voice,.agc-card")) return;
                         setActive((current) => (current === message.id ? null : message.id));
                       }}
                     >
@@ -417,6 +441,11 @@ export function ChatBody({ open, signedIn, myName, canModerate, tagId, messages 
                         <span className="agc-gone">Сообщение удалено</span>
                       ) : message.kind === "voice" ? (
                         <VoiceBubble id={message.rawId} ms={message.audioMs} wave={message.wave} />
+                      ) : message.share ? (
+                        <ShareCard
+                          share={message.share}
+                          onOpen={(share) => share.type === "collection" && setViewing({ share, author: message.author })}
+                        />
                       ) : (
                         <p>{renderText(message.text, myName)}</p>
                       )}
@@ -552,6 +581,8 @@ export function ChatBody({ open, signedIn, myName, canModerate, tagId, messages 
               </div>
             )}
 
+            {attachOpen && !recording && <AttachMenu onPick={openSheet} />}
+
             {emojiOpen && !recording && (
               <div className="agc-pop agc-emoji-grid" role="listbox" aria-label="Эмодзи">
                 {PICKER.map((emoji) => (
@@ -581,10 +612,28 @@ export function ChatBody({ open, signedIn, myName, canModerate, tagId, messages 
               </div>
             ) : (
               <div className="agc-input">
+                {!editing && (
+                  <button
+                    type="button"
+                    className={`agc-emoji-btn agc-plus${attachOpen ? " is-open" : ""}`}
+                    onClick={() => {
+                      setEmojiOpen(false);
+                      setAttachOpen((value) => !value);
+                    }}
+                    aria-label="Поделиться аниме или подборкой"
+                    aria-haspopup="menu"
+                    aria-expanded={attachOpen}
+                  >
+                    <Svg d={ICON.plus} size={20} />
+                  </button>
+                )}
                 <button
                   type="button"
                   className="agc-emoji-btn"
-                  onClick={() => setEmojiOpen((value) => !value)}
+                  onClick={() => {
+                    setAttachOpen(false);
+                    setEmojiOpen((value) => !value);
+                  }}
                   aria-label="Эмодзи"
                   aria-expanded={emojiOpen}
                 >
@@ -619,6 +668,9 @@ export function ChatBody({ open, signedIn, myName, canModerate, tagId, messages 
           <p className="agc-guest">Читать могут все, писать и отвечать — после входа в аккаунт</p>
         )}
       </div>
+
+      {sheet && signedIn && <ShareSheet key={sheet} mode={sheet} onClose={() => setSheet(null)} onSend={sendShare} />}
+      {viewing && <CollectionView share={viewing.share} author={viewing.author} onClose={() => setViewing(null)} />}
     </>
   );
 }

@@ -974,4 +974,12 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    version: 32,
+    name: "chat-shares",
+    sql: `
+      -- Карточки «Поделиться аниме / подборкой» в общем чате: снимок данных JSON
+      ALTER TABLE chat_messages ADD COLUMN payload TEXT NOT NULL DEFAULT '';
+    `,
+  },
 ];
