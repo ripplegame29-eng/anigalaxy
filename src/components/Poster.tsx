@@ -3,6 +3,11 @@
 import Image from "next/image";
 import { useState } from "react";
 
+/* Хосты, до которых сервер не достаёт (оптимизатор ждёт таймаут и отдаёт 504):
+   такие картинки браузер грузит сам, минуя /_next/image */
+const DIRECT_HOSTS = /^https?:\/\/([^/]+\.)?senku\.one\//i;
+const isDirect = (url?: string) => Boolean(url && DIRECT_HOSTS.test(url));
+
 /**
  * Постер с graceful-fallback: если внешний CDN отдал битую картинку
  * или заблокировал хотлинк — рисуем стильную заглушку с названием.
@@ -27,7 +32,7 @@ export function Poster({
 }) {
   /* Шаги: 0 — основной через оптимизатор, 1 — основной напрямую из браузера
      (если сервер не достучался до CDN), 2 — запасной через оптимизатор, 3 — запасной напрямую, 4 — заглушка */
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(() => (isDirect(src) ? 1 : 0));
   const hasFallback = Boolean(fallback) && fallback !== src;
   const current = step < 2 ? src : fallback;
   const direct = step === 1 || step === 3;
@@ -66,8 +71,9 @@ export function Poster({
       onError={() => {
         setLoaded(false);
         setStep((value) => {
-          const next = value + 1;
+          let next = value + 1;
           if (next >= 2 && next < 4 && !hasFallback) return 4;
+          if (next === 2 && isDirect(fallback)) next = 3;
           return next;
         });
       }}
