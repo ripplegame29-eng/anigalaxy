@@ -58,6 +58,8 @@ export function Poster({
       key={`${current}:${step}`}
       alt={alt}
       unoptimized={direct}
+      // Senku режет хотлинк по Referer: прямую картинку просим без него
+      referrerPolicy={direct ? "no-referrer" : undefined}
       fill
       sizes={sizes}
       priority={priority}

@@ -8,6 +8,8 @@
  * Базовый адрес: https://kodik-api.com (методы принимают POST).
  */
 import "server-only";
+import https from "node:https";
+import zlib from "node:zlib";
 import { absoluteUrl, cardKey, dedupeCards, toCard } from "./anime";
 import type {
   AnimeCard,
@@ -80,6 +82,71 @@ class KodikError extends Error {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* Режим мелких порций (временная заплатка)                              */
+/* ------------------------------------------------------------------ */
+
+/**
+ * KODIK_CHUNK=N: на пути от сервера к прокси обрываются ответы крупнее ~16 КБ
+ * (фильтрация трафика в РФ). В этом режиме list запрашивается порциями по N
+ * записей, каждая — по новому соединению (без keep-alive), а поиск урезается до N.
+ * 0 или пусто — обычный режим.
+ */
+const CHUNK = Math.max(0, Math.min(100, Number(process.env.KODIK_CHUNK) || 0));
+/** Сколько порций максимум склеивать в один вызов list */
+const CHUNK_PARTS = 6;
+
+/** POST по новому соединению: без keep-alive, с распаковкой gzip/deflate/br */
+function postFresh(url: string, signal: AbortSignal): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const req = https.request(
+      url,
+      {
+        method: "POST",
+        agent: false,
+        headers: {
+          "User-Agent": USER_AGENT,
+          Accept: "application/json",
+          "Accept-Encoding": "gzip, deflate, br",
+          "Content-Length": 0,
+          Connection: "close",
+        },
+        signal,
+      },
+      (res) => {
+        const status = res.statusCode ?? 0;
+        const enc = String(res.headers["content-encoding"] ?? "");
+        const stream =
+          enc.includes("br") ? res.pipe(zlib.createBrotliDecompress())
+          : enc.includes("gzip") ? res.pipe(zlib.createGunzip())
+          : enc.includes("deflate") ? res.pipe(zlib.createInflate())
+          : res;
+        const parts: Buffer[] = [];
+        stream.on("data", (c: Buffer) => parts.push(c));
+        stream.on("error", reject);
+        stream.on("end", () => {
+          const text = Buffer.concat(parts).toString("utf8");
+          if (status < 200 || status >= 300) {
+            // У Kodik ошибки приходят JSON-ом с полем error — отдаём его наверх
+            try {
+              const j = JSON.parse(text);
+              if (j && j.error) return resolve(j);
+            } catch {}
+            return reject(new KodikError(`Kodik API вернул ${status}`));
+          }
+          try {
+            resolve(JSON.parse(text));
+          } catch {
+            reject(new KodikError("Kodik API: неверный JSON"));
+          }
+        });
+      },
+    );
+    req.on("error", reject);
+    req.end();
+  });
+}
+
 /** Выполняет POST-запрос к Kodik API и возвращает распарсенный JSON */
 async function kodikPost<T>(
   path: string,
@@ -101,17 +168,21 @@ async function kodikPost<T>(
   const timer = setTimeout(() => controller.abort(), 12_000);
 
   try {
-    const res = await fetch(`${BASE_URL}/${path}?${search.toString()}`, {
-      method: "POST",
-      headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
-      signal: controller.signal,
-      // Свой кэш Next.js не работает с POST — полагаемся на withCache
-      cache: "no-store",
-    });
-
-    if (!res.ok) throw new KodikError(`Kodik API вернул ${res.status} для /${path}`);
-
-    const data = (await res.json()) as T & { error?: string };
+    const url = `${BASE_URL}/${path}?${search.toString()}`;
+    let data: T & { error?: string };
+    if (CHUNK > 0) {
+      data = (await postFresh(url, controller.signal)) as T & { error?: string };
+    } else {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+        signal: controller.signal,
+        // Свой кэш Next.js не работает с POST — полагаемся на withCache
+        cache: "no-store",
+      });
+      if (!res.ok) throw new KodikError(`Kodik API вернул ${res.status} для /${path}`);
+      data = (await res.json()) as T & { error?: string };
+    }
     if (data && typeof data === "object" && "error" in data && data.error) {
       throw new KodikError(`Kodik API: ${data.error}`);
     }
@@ -127,20 +198,36 @@ async function kodikPost<T>(
 
 /** Расширенный поиск (заголовок, фильтры) */
 export function search(params: Record<string, string | number | undefined | null>): Promise<KodikSearchResponse> {
-  return kodikPost<KodikSearchResponse>("search", {
-    with_material_data: 1,
-    limit: 10,
-    ...params,
-  });
+  const merged: Record<string, string | number | undefined | null> = { with_material_data: 1, limit: 10, ...params };
+  // В режиме мелких порций большой ответ не пройдёт — урезаем выдачу
+  if (CHUNK && Number(merged.limit) > CHUNK) merged.limit = CHUNK;
+  return kodikPost<KodikSearchResponse>("search", merged);
 }
 
 /** Список материалов с пагинацией-курсором */
-export function list(params: Record<string, string | number | undefined | null>): Promise<KodikListResponse> {
-  return kodikPost<KodikListResponse>("list", {
-    with_material_data: 1,
-    limit: 24,
-    ...params,
-  });
+export async function list(params: Record<string, string | number | undefined | null>): Promise<KodikListResponse> {
+  const merged: Record<string, string | number | undefined | null> = { with_material_data: 1, limit: 24, ...params };
+  const want = Number(merged.limit) || 24;
+  if (!CHUNK || want <= CHUNK) return kodikPost<KodikListResponse>("list", merged);
+
+  // Порциями по CHUNK, следуя курсору; склеиваем в один ответ
+  const target = Math.min(want, CHUNK * CHUNK_PARTS);
+  let cursor = merged.next as string | undefined;
+  let last: KodikListResponse | null = null;
+  const results: KodikListResponse["results"] = [];
+  while (results.length < target) {
+    const page: KodikListResponse = await kodikPost<KodikListResponse>("list", {
+      ...merged,
+      limit: CHUNK,
+      next: cursor,
+    });
+    last = page;
+    results.push(...page.results);
+    const next = extractCursor(page.next_page);
+    if (!next || !page.results.length) break;
+    cursor = next;
+  }
+  return { ...(last as KodikListResponse), results };
 }
 
 /** Быстрый поиск для шапки (только нужные поля) */
