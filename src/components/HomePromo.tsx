@@ -7,12 +7,15 @@ import { isPremiumActive } from "@/lib/auth";
 import { useProgress } from "@/lib/progression/events";
 import { BATTLEPASS } from "@/lib/battlepass/config";
 import { bpProgress } from "@/lib/battlepass/logic";
+import { SnowCap } from "@/components/winter/SnowCap";
 import { AgTag } from "@/components/progression/AgTag";
 import { TITLES, titleTag } from "@/lib/cosmetics";
 import { DONATE_LEFT, DONATE_TOTAL } from "@/lib/donate-campaign";
 import "./home-promo.css";
 
 const nf = new Intl.NumberFormat("ru-RU");
+/** Зимний сезон: своя карточка в цветах «Зимней сказки» */
+const WINTER = BATTLEPASS.theme === "winter";
 
 const RARITIES = [
   { id: "common", label: "Обычные", color: "#9aa3b5" },
@@ -165,10 +168,14 @@ export function HomePromo() {
       </article>
 
       {/* --------------------------- Боевой пропуск -------------------------- */}
-      <article className="hp-card hp-pass" onPointerMove={spot}>
+      {/* Зимой карточку оборачиваем: снег лежит на кромке снаружи, а сама
+          карточка обрезает свои слои по скруглению, как и раньше */}
+      <div className={WINTER ? "hp-pass-wrap" : "contents"}>
+      {WINTER ? <SnowCap seed={21} /> : null}
+      <article className={`hp-card hp-pass${WINTER ? " hp-pass--winter" : ""}`} onPointerMove={spot}>
         <i className="hp-glow" aria-hidden />
         <div className="hp-moon" aria-hidden />
-        <i className="hp-crescent" aria-hidden />
+        {WINTER ? null : <i className="hp-crescent" aria-hidden />}
         <i className="hp-fog" aria-hidden />
         <i className="hp-hud" aria-hidden />
         <span className="hp-embers" aria-hidden>
@@ -193,8 +200,8 @@ export function HomePromo() {
             <span><b>{days === null ? "—" : days}</b> дн. до конца</span>
           </div>
           <p className="hp-desc">
-            Бескрайняя пустыня под вечной луной. Срывай маски Пустых на каждом уровне: аникойны,
-            теги и рамки — бесплатно, эксклюзивы и мифическое оформление профиля — с Premium.
+            {BATTLEPASS.lore ??
+              "Бескрайняя пустыня под вечной луной. Срывай маски Пустых на каждом уровне: аникойны, теги и рамки — бесплатно, эксклюзивы и мифическое оформление профиля — с Premium."}
           </p>
           <ul className="hp-rar" aria-label="Редкость наград">
             {RARITIES.map((r) => (
@@ -217,9 +224,15 @@ export function HomePromo() {
               <span>Твой уровень <b>{prog.level}</b></span>
               <em>{prog.into} / {prog.need} XP</em>
             </div>
+            {WINTER ? (
+              <div className="hp-wbar" aria-hidden>
+                <i style={{ width: `${Math.round((prog.into / Math.max(1, prog.need)) * 100)}%` }} />
+              </div>
+            ) : null}
           </div>
         </div>
-        <div
+        {WINTER ? null : (
+          <div
           className="hp-garland"
           style={{ "--w": `${(3 + Math.min(1, (prog.level + prog.into / Math.max(1, prog.need)) / BATTLEPASS.maxLevel) * 94).toFixed(1)}%` } as React.CSSProperties}
           role="progressbar"
@@ -230,7 +243,9 @@ export function HomePromo() {
         >
           <i className="hp-garland-head" />
         </div>
+        )}
       </article>
+      </div>
     </div>
   );
 }

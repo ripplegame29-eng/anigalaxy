@@ -42,8 +42,10 @@ export type PassTrack = "free" | "premium";
 /** Награда за уровень пасса */
 /** Карты-награды: слабые — в бесплатной ветке, легендарная S — финал премиума */
 export const PASS_CARDS: Record<PassTrack, Record<number, string>> = {
-  free: { 12: "usopp", 24: "nami" },
-  premium: { 30: "shanks" },
+  // Сезон «Зимняя сказка»: ледяные герои. Уровень L → уровень боевого пропуска 3·L+1
+  free: { 8: "gray-fullbuster", 16: "rukia-kuchiki", 24: "emilia" },
+  // финал премиума (уровень 30 → 100) — эксклюзивная SS-карта сезона
+  premium: { 6: "shoto-todoroki", 14: "toshiro-hitsugaya", 22: "esdeath", 30: "frieren" },
 };
 
 export function passReward(level: number, track: PassTrack): Reward {

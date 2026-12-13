@@ -41,6 +41,8 @@ import "./guest-follows-report.css";
 import "./profile-fx.css";
 import "./battle-pass.css";
 import "./battlepass-premium.css";
+import "./battlepass-winter.css";
+import "./winter.css";
 import "./profile-custom.css";
 import "./profile-premium.css";
 import { AuthDialogHost } from "@/components/AuthDialogHost";
@@ -51,6 +53,7 @@ import { Footer } from "@/components/Footer";
 import CloudSync from "@/components/CloudSync";
 import { HeaderShell } from "@/components/site/HeaderShell";
 import { PwaBoot } from "@/components/PwaBoot";
+import { WinterFx } from "@/components/winter/WinterFx";
 import { RouteProgress } from "@/components/RouteProgress";
 import { SfxBoot } from "@/components/SfxBoot";
 import "@/components/site/header.css";
@@ -250,6 +253,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             ниже на время отката и в разметку не выводится. */}
         <HeaderShell />
         <PwaBoot />
+        <WinterFx />
         <RouteProgress />
         <SfxBoot />
         {/* Фон макетов: один на весь сайт, показывается только под .ag-root —

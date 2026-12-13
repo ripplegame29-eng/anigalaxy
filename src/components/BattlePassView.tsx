@@ -40,7 +40,7 @@ import {
 } from "@/lib/battlepass/logic";
 import { AE_RARITY } from "@/components/progression/AchievementEmblem";
 import { ClaimScene } from "@/components/battlepass/ClaimScene";
-import { BpHero, BpOffer, type BpTab } from "@/components/battlepass/BpParts";
+import { BpHero, BpOffer, SeasonPrize, type BpTab } from "@/components/battlepass/BpParts";
 import { RewardArt } from "@/components/battlepass/RewardArt";
 import { RewardModal } from "@/components/battlepass/RewardModal";
 import { ProfilePreview, ProfileMini } from "@/components/battlepass/ProfilePreview";
@@ -57,6 +57,7 @@ import { pushToast } from "@/lib/toasts";
 import { syncBpRewards } from "@/lib/cards/client";
 import "@/app/cards-card.css";
 import { GameCard } from "@/components/cards/GameCard";
+import { SnowCap } from "@/components/winter/SnowCap";
 import { GACHA_BP_LEVELS, gachaRewardAt } from "@/lib/battlepass/gacha";
 import { cardDef } from "@/lib/cards/catalog";
 import { RANKS } from "@/lib/cards/config";
@@ -254,7 +255,7 @@ export function BattlePassView() {
   const xpLeftToFinal = Math.max(0, progress.totalMax - progress.totalDone);
 
   return (
-    <div className="bp-page bp2 relative">
+    <div className={`bp-page bp2 relative${BATTLEPASS.theme === "winter" ? " bp2-winter" : ""}`}>
       {barVisible && (
         <StickyBar
           level={progress.level}
@@ -287,6 +288,7 @@ export function BattlePassView() {
             <BpOffer premium={premium} level={progress.level} totals={premiumTotals} />
 
             <div className="bp2-claimbar">
+              {BATTLEPASS.theme === "winter" ? <SnowCap seed={6} /> : null}
               <span>
                 Баланс <b>{doc.progress.acBalance.toLocaleString("ru-RU")}</b> AC
               </span>
@@ -295,13 +297,16 @@ export function BattlePassView() {
               </button>
             </div>
 
-            <Track
-              statusCtx={statusCtx}
-              currentLevel={progress.level}
-              fraction={fraction}
-              nickname={nickname}
-              onOpen={(card) => setOpenKey(card.key)}
-            />
+            <div className={BATTLEPASS.theme === "winter" ? "bp2-trow" : "contents"}>
+              <Track
+                statusCtx={statusCtx}
+                currentLevel={progress.level}
+                fraction={fraction}
+                nickname={nickname}
+                onOpen={(card) => setOpenKey(card.key)}
+              />
+              {BATTLEPASS.theme === "winter" ? <SeasonPrize /> : null}
+            </div>
 
             <ExclusiveShowcase statusCtx={statusCtx} nickname={nickname} onClaim={claim} onOpen={setOpenKey} />
 
@@ -328,6 +333,7 @@ export function BattlePassView() {
                 const unit = mission.kind === "level" ? "ур." : mission.kind === "claim" ? "наград" : "XP";
                 return (
                   <div key={mission.id} className={`bp2-tq${done ? " done" : ""}`}>
+                    {BATTLEPASS.theme === "winter" ? <SnowCap seed={11 + BP_MISSIONS.indexOf(mission)} /> : null}
                     <div className="ck">{done ? "✓" : "✦"}</div>
                     <div>
                       <b>{mission.title}</b>
@@ -449,6 +455,7 @@ function xpSources(): { icon: string; title: string; text: string }[] {
 function XpSources() {
   return (
     <section className="bp-panel p-4 sm:p-5" data-reveal>
+      {BATTLEPASS.theme === "winter" ? <SnowCap seed={10} /> : null}
       <h2 className="font-display text-lg font-black tracking-wide text-white"><BoltIcon id="bp-bolt-h" /> Как набирать XP</h2>
       <p className="mt-1 text-sm text-muted">
         Любой опыт сайта идёт в пропуск один в один — XP из наград сезона капает поверх.
@@ -518,6 +525,7 @@ function ExclusiveShowcase({
 
   return (
     <section className="bp2-card bp2-ex" data-reveal>
+      {BATTLEPASS.theme === "winter" ? <SnowCap seed={9} /> : null}
       {profileOpen && <ProfilePreview nickname={nickname} onClose={() => setProfileOpen(false)} />}
       <div className="bp2-shd">
         <div>
@@ -560,16 +568,26 @@ function ExclusiveShowcase({
           <aside className="bp2-sup">
             <span className="bp2-badge"><BpIcon name="crown" size={16} /> Супер-приз · {top.level} уровень</span>
             <div className="bp2-pv">
-              <ProfileMini nickname={nickname} />
+              {top.kind === "decor" ? (
+                <ProfileMini nickname={nickname} />
+              ) : (
+                <RewardArt card={top} size="xl" live nickname={nickname} />
+              )}
             </div>
             <small>
               {top.kindLabel} · {top.rarityLabel}
             </small>
             <h3>{top.label}</h3>
             <p>{top.desc}</p>
-            <button type="button" className="bp2-btn" onClick={() => setProfileOpen(true)}>
-              Как это выглядит в профиле
-            </button>
+            {top.kind === "decor" ? (
+              <button type="button" className="bp2-btn" onClick={() => setProfileOpen(true)}>
+                Как это выглядит в профиле
+              </button>
+            ) : (
+              <button type="button" className="bp2-btn" onClick={() => onOpen(top.key)}>
+                Подробнее о награде
+              </button>
+            )}
           </aside>
         )}
 

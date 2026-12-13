@@ -25,7 +25,7 @@ export function AnimeCard({
   const status = statusLabel(card.status);
   // Манга приходит из MangaDex — там id это uuid, они не пересекаются с Kodik
   const isManga = card.manga === true || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(card.id);
-  const rootClass = `group relative block focus:outline-none ${className}`;
+  const rootClass = `ag-card group relative block focus:outline-none ${className}`;
 
   // Тело карточки общее для обеих обёрток: у манги свой id и своя ссылка
   const body = (

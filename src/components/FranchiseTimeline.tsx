@@ -6,7 +6,8 @@ import { kindLabel } from "@/lib/anime";
 import { Poster } from "./Poster";
 
 export interface FranchiseItem {
-  id: string;
+  /** id тайтла на сайте; null — этой части на сайте нет */
+  id: string | null;
   title: string;
   year?: number;
   kind?: string;
@@ -20,6 +21,32 @@ export interface FranchiseItem {
  * OVA, фильмы) в порядке выхода. Текущий тайтл подсвечен и по загрузке
  * оказывается в центре ленты; по бокам — стрелки для прокрутки.
  */
+/** Ссылка на часть, если она есть на сайте; иначе просто карточка */
+function Wrap({
+  id,
+  className,
+  current,
+  children,
+}: {
+  id: string | null;
+  className: string;
+  current: boolean;
+  children: React.ReactNode;
+}) {
+  if (!id) {
+    return (
+      <div className={className} title="Этой части пока нет на сайте">
+        {children}
+      </div>
+    );
+  }
+  return (
+    <Link href={`/title/${id}`} className={className} aria-current={current ? "page" : undefined}>
+      {children}
+    </Link>
+  );
+}
+
 export function FranchiseTimeline({ items }: { items: FranchiseItem[] }) {
   const listRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef<HTMLLIElement>(null);
@@ -100,7 +127,7 @@ export function FranchiseTimeline({ items }: { items: FranchiseItem[] }) {
           <ol className="flex flex-none gap-3 sm:gap-4">
             {items.map((item, index) => (
               <li
-                key={`${item.id}-${index}`}
+                key={`${item.id ?? "x"}-${index}`}
                 ref={item.current ? activeRef : undefined}
                 className={`w-[150px] shrink-0 snap-start overflow-hidden rounded-2xl border bg-white/[0.03] transition-all duration-300 hover:-translate-y-1 sm:w-[190px] lg:w-[210px] ${
                   item.current
@@ -108,10 +135,10 @@ export function FranchiseTimeline({ items }: { items: FranchiseItem[] }) {
                     : "border-line hover:border-accent/35 hover:bg-white/[0.07]"
                 }`}
               >
-                <Link
-                  href={`/title/${item.id}`}
-                  className="group block focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                  aria-current={item.current ? "page" : undefined}
+                <Wrap
+                  id={item.id}
+                  className={`group block focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${item.id ? "" : "cursor-default opacity-55 saturate-50"}`}
+                  current={item.current}
                 >
                   <div className="relative aspect-[2/3] overflow-hidden">
                     <Poster
@@ -125,6 +152,11 @@ export function FranchiseTimeline({ items }: { items: FranchiseItem[] }) {
                     {item.current && (
                       <span className="absolute left-2 top-2 rounded-md bg-accent px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white shadow-lg">
                         Сейчас
+                      </span>
+                    )}
+                    {!item.id && (
+                      <span className="absolute left-2 top-2 rounded-md bg-ink/85 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white/70 ring-1 ring-white/15 backdrop-blur">
+                        Скоро
                       </span>
                     )}
                     <span className="absolute bottom-2 right-2 rounded-md bg-ink/80 px-2 py-0.5 text-xs font-bold tabular-nums text-white/90 ring-1 ring-white/15 backdrop-blur">
@@ -145,7 +177,7 @@ export function FranchiseTimeline({ items }: { items: FranchiseItem[] }) {
                       {kindLabel(item.kind) ?? "Аниме"}
                     </span>
                   </div>
-                </Link>
+                </Wrap>
               </li>
             ))}
           </ol>

@@ -21,6 +21,7 @@ import {
   MELT,
   MISSIONS,
   PACK,
+  PACK_SETS,
   RANKS,
   SCROLL_DUST,
   SHARPEN_PITY_STEP,
@@ -448,14 +449,15 @@ export function openPacks(
   now = Date.now(),
   rng: Rng = Math.random,
 ): Res<{ results: PackResult[]; pending: string[] | null }> {
-  const bundle = PACK.bundles.find((b) => b.n === opts.count);
+  const set = PACK_SETS.find((b) => b.n === opts.count);
+  const bundle = set ? { n: set.n, pay: set.pay } : PACK.bundles.find((b) => b.n === opts.count);
   if (!bundle) return fail("Недоступное количество паков");
   if (!["token", "diamonds", "dust"].includes(opts.pay)) return fail("Недоступный способ оплаты");
   return transaction(db, (): Res<{ results: PackResult[]; pending: string[] | null }> => {
     const w = getWallet(db, userId, now);
     if (db.prepare("SELECT 1 FROM card_pending WHERE user_id = ?").get(userId)) return fail("Сначала выберите карту из открытого пака");
     if (opts.pay === "token") {
-      if (!addMoney(db, userId, "packs", -bundle.n)) return fail("Не хватает паков");
+      if (!addMoney(db, userId, "packs", -(set ? set.pay : bundle.n))) return fail("Не хватает паков");
     } else if (opts.pay === "diamonds") {
       if (!addMoney(db, userId, "diamonds", -PACK.diamonds * bundle.pay)) return fail("Не хватает алмазов");
     } else if (!addMoney(db, userId, "dust", -PACK.dust * bundle.pay)) return fail("Не хватает пыли");
@@ -468,10 +470,21 @@ export function openPacks(
     const featured = bannerFeatured(week);
     const bx = opts.banner ? rollWeek(getExtra(db, userId), now) : null;
     const bKey = `b${week}`;
+    /* гарантированные легендарные пакеты набора: равномерно по всей серии */
+    const sure = new Set<number>();
+    for (let k = 0; k < (set?.legend ?? 0); k += 1) sure.add(Math.min(bundle.n - 1, Math.floor(((k + 0.3 + rng() * 0.5) * bundle.n) / set!.legend)));
     for (let i = 0; i < bundle.n; i += 1) {
       const drawn = drawOffers({ ...w, pityEpic, pityLegend }, rng, luck);
       let offers = drawn.offers;
       let best = drawn.best;
+      if (sure.has(i) && best < 3) {
+        const low = offers.reduce((m, id, k) => (rankOf(id) < rankOf(offers[m]) ? k : m), 0);
+        const pool = cardsOfRank(3).filter((c) => !offers.includes(c.id));
+        if (pool.length) {
+          offers = offers.map((id, k) => (k === low ? pickRandom(pool, rng).id : id));
+          best = Math.max(...offers.map(rankOf)) as Rank;
+        }
+      }
       if (bx) {
         const count = bx.banners[bKey] ?? 0;
         if (!offers.includes(featured) && (count + 1 >= BANNER.guarantee || rng() < BANNER.boost)) {

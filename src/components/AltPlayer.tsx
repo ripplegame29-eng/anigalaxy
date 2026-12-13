@@ -1,5 +1,6 @@
 "use client";
 
+import { resumeSeconds, savePosition } from "@/lib/watch-pos";
 import { FS_EVENT, isFullscreen, toggleFullscreen as toggleFs } from "@/lib/fullscreen";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -65,8 +66,6 @@ function readNum(key: string): number | null {
 /** Скорости воспроизведения (цикл на чипе скорости) */
 const SPEEDS = [0.5, 1, 1.25, 1.5, 2];
 
-/** localStorage с позициями просмотра: { [titleId]: { e5: секунды } } */
-const POS_KEY = "ag:altpos";
 
 /** Компактная плашка в оверлеях */
 const CHIP =
@@ -170,33 +169,6 @@ function pickBest(list: AniSearchCard[], names: string[], year?: number): AniSea
     if (sameYear) return sameYear;
   }
   return list[0] ?? null;
-}
-
-/** Сохранить позицию серии (приватный режим — молча пропускаем) */
-function savePos(titleId: string, episode: number, sec: number): void {
-  if (!titleId || !Number.isFinite(sec) || sec < 5) return;
-  try {
-    const raw = window.localStorage.getItem(POS_KEY);
-    const map = raw ? (JSON.parse(raw) as Record<string, Record<string, number>>) : {};
-    const per = (map[titleId] = map[titleId] ?? {});
-    per[`e${episode}`] = Math.floor(sec);
-    window.localStorage.setItem(POS_KEY, JSON.stringify(map));
-  } catch {
-    /* недоступно — просто без продолжения */
-  }
-}
-
-/** Прочитанная позиция серии (0, если нет) */
-function readPos(titleId: string, episode: number): number {
-  if (!titleId) return 0;
-  try {
-    const raw = window.localStorage.getItem(POS_KEY);
-    if (!raw) return 0;
-    const map = JSON.parse(raw) as Record<string, Record<string, number>>;
-    return map[titleId]?.[`e${episode}`] ?? 0;
-  } catch {
-    return 0;
-  }
 }
 
 /** Перетаскиваемая полоса (прогресс/звук): role=slider + клавиатура */
@@ -367,7 +339,13 @@ export function AltPlayer({
   cvhStudio,
   samebandUrl,
   aniboomUrl,
+  startAt,
+  posId,
 }: {
+  /** Ключ позиций просмотра (стабилен при смене озвучки); по умолчанию titleId */
+  posId?: string;
+  /** С какой секунды начать (ссылка «продолжить» с ?t=) — важнее сохранённой позиции */
+  startAt?: number;
   /** Алиас тайтла в AniLiberty: если задан, поиск по названию пропускается (комнаты совместного просмотра) */
   alias?: string;
   /** Название тайтла — запрос поиска и заголовок в оверлее */
@@ -570,6 +548,8 @@ export function AltPlayer({
   const hideTimerRef = useRef<number | null>(null);
   /** Последняя запись позиции в localStorage (троттлинг timeupdate) */
   const lastSaveRef = useRef(0);
+  /** Явная стартовая секунда из ссылки: применяется один раз */
+  const startAtRef = useRef<number | null>(startAt && startAt > 0 ? startAt : null);
 
   /* На телефоне качество, настройки и панели серий — шторки поверх
      страницы: пока они открыты, фон не должен прокручиваться под пальцем,
@@ -973,13 +953,13 @@ export function AltPlayer({
     // чтобы exhaustive-deps не ругался на ref в cleanup
     const video = videoRef.current;
     return () => {
-      if (video && video.currentTime > 5) savePos(titleId, episode, video.currentTime);
+      if (video && video.currentTime > 5) savePosition(posId ?? titleId, season, episode, video.currentTime, video.duration);
       pendingPlayRef.current =
         forcePlayRef.current || Boolean(video && !video.paused && video.currentTime > 0);
       forcePlayRef.current = false;
       pendingSeekRef.current = null;
     };
-  }, [episode, titleId]);
+  }, [episode, season, titleId, posId]);
 
   /* -------------------- hls.js: подключение потока ------------------ */
   useEffect(() => {
@@ -1441,6 +1421,17 @@ export function AltPlayer({
     };
   }, [glow, playing, src]);
 
+  /* Курсор прячется вместе с панелью, пока идёт видео (в т.ч. на весь экран) */
+  const hideCursor = started && playing && !uiVisible;
+  useEffect(() => {
+    const shell = videoRef.current?.closest("#player-shell") as HTMLElement | null;
+    if (!shell) return;
+    shell.style.cursor = hideCursor ? "none" : "";
+    return () => {
+      shell.style.cursor = "";
+    };
+  }, [hideCursor]);
+
   /* Выключили подсветку — убираем inline-тень */
   useEffect(() => {
     const shell = videoRef.current?.closest("#player-shell") as HTMLElement | null;
@@ -1455,14 +1446,17 @@ export function AltPlayer({
     setMediaNonce((n) => n + 1);
   };
 
-  const continueFrom = () => {
+  /** Серия уже встала на сохранённое место — по кнопке начинаем сначала */
+  const restartEpisode = () => {
     const video = videoRef.current;
-    if (!video || !savedPos) return;
-    video.currentTime = savedPos;
+    if (!video) return;
+    video.currentTime = 0;
+    setCurTime(0);
+    setSavedPos(0);
     video.play().catch(() => undefined);
   };
 
-  const showContinue = savedPos > 30 && (!dur || savedPos < dur * 0.95);
+  const showContinue = savedPos > 0 && !started;
   const mediaReady = status === "ok" && Boolean(src) && !mediaFailed;
   const showTopBar = mediaReady && started && (uiVisible || !playing);
 
@@ -1484,7 +1478,7 @@ export function AltPlayer({
           setUiVisible(true);
           clearHideTimer();
           const v = videoRef.current;
-          if (v && v.currentTime > 5) savePos(titleId, episode, v.currentTime);
+          if (v && v.currentTime > 5) savePosition(posId ?? titleId, season, episode, v.currentTime, v.duration);
         }}
         onEnded={() => {
           setPlaying(false);
@@ -1496,9 +1490,9 @@ export function AltPlayer({
           if (!v) return;
           setCurTime(v.currentTime);
           const now = Date.now();
-          if (now - lastSaveRef.current > 5000) {
+          if (now - lastSaveRef.current > 10000) {
             lastSaveRef.current = now;
-            savePos(titleId, episode, v.currentTime);
+            savePosition(posId ?? titleId, season, episode, v.currentTime, v.duration);
           }
         }}
         onLoadedMetadata={() => {
@@ -1506,7 +1500,15 @@ export function AltPlayer({
           if (!v) return;
           setDur(Number.isFinite(v.duration) ? v.duration : 0);
           v.playbackRate = rate;
-          setSavedPos(readPos(titleId, episode));
+          // Продолжение: серия сама встаёт на место, где её бросили
+          // (ссылка с ?t= важнее). Перемотку при смене качества не трогаем.
+          const from = startAtRef.current ?? resumeSeconds(posId ?? titleId, season, episode, titleId);
+          startAtRef.current = null;
+          if (from > 0 && pendingSeekRef.current == null && v.currentTime < 1 && (!v.duration || from < v.duration - 10)) {
+            v.currentTime = from;
+            setCurTime(from);
+            setSavedPos(from);
+          } else setSavedPos(0);
         }}
         onVolumeChange={() => {
           const v = videoRef.current;
@@ -1540,15 +1542,27 @@ export function AltPlayer({
         <button
           type="button"
           aria-label={playing ? "Пауза" : "Воспроизвести"}
-          onClick={toggle}
+          onClick={() => {
+            toggle();
+            revealUi();
+          }}
+          // Двойной клик: по краям ±10 с, в центре — полный экран. Два
+          // одиночных клика перед ним уже вернули паузу в прежнее состояние.
+          onDoubleClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            const x = (e.clientX - r.left) / Math.max(1, r.width);
+            if (x < 0.3) skipBy(-10);
+            else if (x > 0.7) skipBy(10);
+            else toggleFullscreen();
+          }}
           onPointerMove={revealUi}
-          className="absolute inset-0 z-[5] cursor-pointer"
+          className={`absolute inset-0 z-[5] ${playing && !uiVisible ? "cursor-none" : "cursor-pointer"}`}
         />
       )}
 
       {/* Центр: −10 с, пуск/пауза, +10 с — как в референсе */}
       {started && mediaReady && (
-        <div className={`absolute left-1/2 top-1/2 z-[8] hidden -translate-x-1/2 -translate-y-1/2 items-center gap-12 transition-opacity duration-300 sm:flex sm:gap-20 ${uiVisible || !playing ? "opacity-100" : "pointer-events-none opacity-0"}`}>
+        <div className={`absolute left-1/2 top-1/2 z-[8] hidden -translate-x-1/2 -translate-y-1/2 items-center gap-12 transition-opacity duration-300 sm:flex sm:gap-20 pointer-events-none [&>button]:pointer-events-auto ${uiVisible || !playing ? "opacity-100" : "opacity-0 [&>button]:!pointer-events-none"}`}>
           <button type="button" aria-label="Назад на 10 секунд" title="−10 с (J)" onClick={() => skipBy(-10)} className="relative grid h-14 w-14 place-items-center rounded-full text-white/90 transition hover:scale-110 hover:text-white max-sm:hidden">
             <Icon d={PATHS.back10} className="h-9 w-9" />
             <span className="absolute text-[10px] font-black">10</span>
@@ -1602,13 +1616,6 @@ export function AltPlayer({
         </div>
       )}
 
-      {/* Зоны двойного клика: слева −10 с, справа +10 с */}
-      {started && mediaReady && (
-        <>
-          <div className="absolute inset-y-16 left-0 z-[6] w-[30%]" onDoubleClick={() => skipBy(-10)} />
-          <div className="absolute inset-y-16 right-0 z-[6] w-[30%]" onDoubleClick={() => skipBy(10)} />
-        </>
-      )}
 
       {/* Автопереход: отсчёт с возможностью отмены */}
       {countdown !== null && hasNextEp && (
@@ -2279,14 +2286,19 @@ export function AltPlayer({
           </div>
 
           {showContinue && (
-            <button
-              type="button"
-              onClick={continueFrom}
-              className="inline-flex items-center gap-2 rounded-xl bg-black/60 px-4 py-2.5 text-sm font-bold text-white ring-1 ring-white/25 backdrop-blur transition hover:bg-black/80"
-            >
-              <Icon d={PATHS.play} className="h-4 w-4" />
-              Продолжить с {fmt(savedPos)}
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <span className="inline-flex items-center gap-2 rounded-xl bg-accent/20 px-3.5 py-2 text-sm font-bold text-white ring-1 ring-accent/45 backdrop-blur">
+                <Icon d={PATHS.play} className="h-3.5 w-3.5 text-accent" />
+                Продолжим с {fmt(savedPos)}
+              </span>
+              <button
+                type="button"
+                onClick={restartEpisode}
+                className="inline-flex items-center gap-2 rounded-xl bg-black/60 px-3.5 py-2 text-sm font-bold text-white/85 ring-1 ring-white/20 backdrop-blur transition hover:bg-black/80 hover:text-white"
+              >
+                С начала
+              </button>
+            </div>
           )}
         </div>
       )}

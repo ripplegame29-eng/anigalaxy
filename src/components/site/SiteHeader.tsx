@@ -42,6 +42,7 @@ import {
  * импортированный ещё и здесь, давал бы Next лишний preload-чанк, который
  * страница не использует (было предупреждение в консоли). */
 import { Icon } from "./icons";
+import { WinterToggle } from "@/components/winter/WinterToggle";
 import { ProfileMenu } from "@/components/ProfileMenu";
 import {
   ALL_GENRES_HREF,
@@ -746,6 +747,7 @@ export function SiteHeader({ onOpenSearch }: SiteHeaderProps) {
             <Link className="ib" href="/battlepass" data-tip="Боевой пропуск" aria-label="Боевой пропуск">
               <Icon name="shieldstar" />
             </Link>
+            <WinterToggle />
             <Link
               className="ib cap-watch"
               href="/watch-together"

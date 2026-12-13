@@ -1,6 +1,7 @@
 /** Сборка состояния карточек для браузера и разбор действий. */
 
 import { bpGachaSync } from "./cards-bp";
+import { duelBuy, duelShopState } from "./duel-shop";
 import { MAX_ENERGY, ENERGY_REGEN_MS, leagueOf, weeklyMods } from "../cards/config";
 import {
   acBalance,
@@ -143,6 +144,8 @@ export function cardsView(db: Database, userId: number, view: string, params: UR
       return cardOwners(db, params.get("id") ?? "");
     case "shop":
       return { ok: true, value: shopState(db, userId) };
+    case "duel-shop":
+      return { ok: true, value: duelShopState(db, userId) };
     default:
       return { ok: true, value: cardsState(db, userId, now) };
   }
@@ -238,6 +241,8 @@ export function cardsAction(db: Database, userId: number, op: string, body: Reco
     if (body.live) return liveStart(db, userId, op, body, now);
   }
   switch (op) {
+    case "duel-buy":
+      return duelBuy(db, userId, String(body.item ?? ""), now);
     case "daily":
       return claimDaily(db, userId, now);
     case "open":

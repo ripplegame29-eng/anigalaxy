@@ -21,7 +21,8 @@ import type { CSSProperties, ReactNode } from "react";
 import { AE_RARITY } from "@/components/progression/AchievementEmblem";
 import { RewardArt } from "@/components/battlepass/RewardArt";
 import { cardsAtLevel, ITEM_LEVELS, TRACK_CARDS, type BpRewardCard } from "@/components/battlepass/model";
-import { bpRewardStatus, type BpStatusCtx } from "@/lib/battlepass/logic";
+import { BATTLEPASS, bpRewardStatus, type BpStatusCtx } from "@/lib/battlepass/logic";
+import { SnowCap } from "@/components/winter/SnowCap";
 
 export const MAX_LEVEL = 100;
 const LEVELS = Array.from({ length: MAX_LEVEL }, (_, i) => i + 1);
@@ -174,6 +175,7 @@ export function Track({ statusCtx, currentLevel, nickname, onOpen }: TrackProps)
 
   return (
     <section className="bp2-sec bp-track" aria-labelledby="bp-track-title">
+      {BATTLEPASS.theme === "winter" ? <SnowCap seed={7} /> : null}
       <div className="bp2-shd">
         <div>
           <h2 id="bp-track-title">Награды сезона</h2>

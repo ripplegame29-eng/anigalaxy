@@ -982,4 +982,17 @@ export const MIGRATIONS: Migration[] = [
       ALTER TABLE chat_messages ADD COLUMN payload TEXT NOT NULL DEFAULT '';
     `,
   },
+  {
+    version: 33,
+    name: "duel-cosmetics",
+    sql: `
+      -- «Битва вселенных»: купленные поля, обложки карт и карточки дня
+      CREATE TABLE duel_cosmetics (
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        item_id TEXT NOT NULL,
+        bought_at INTEGER NOT NULL,
+        PRIMARY KEY (user_id, item_id)
+      );
+    `,
+  },
 ];

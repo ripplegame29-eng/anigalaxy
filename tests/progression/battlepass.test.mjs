@@ -76,6 +76,8 @@ test("конфиг: награды только на заданных уровн
       if (!rewards) continue;
       assert.ok(rewards.length > 0, `${line} L${def.level}: пустой пакет не должен существовать`);
       for (const reward of rewards) {
+        // награды карточной игры выдаёт сервер гачи — компенсации AC у них нет
+        if (reward.kind === "gacha") continue;
         if (reward.kind === "ac" || reward.kind === "bpXp") {
           assert.ok(reward.amount > 0, `${line} L${def.level}: сумма > 0`);
         } else {
@@ -204,13 +206,13 @@ test("премиум-ветка без подписки недоступна, с
 
   const locked = claim(freshDoc(), "premium", 10, EXTRAS_NONE, xp);
   assert.equal(locked.rejected?.reason, "bp_premium_required");
-  assert.equal(locked.doc.tags.tag_shadow_clan, undefined);
+  assert.equal(locked.doc.tags.tag_north_wind, undefined);
 
   const opened = claim(freshDoc(), "premium", 10, EXTRAS_PREMIUM, xp);
   assert.equal(opened.rejected, undefined);
-  assert.ok(opened.doc.tags.tag_shadow_clan, "тег выдан в собрание документа");
+  assert.ok(opened.doc.tags.tag_north_wind, "тег выдан в собрание документа");
   const effect = opened.effects.find((item) => item.type === "BATTLEPASS_CLAIMED");
-  assert.deepEqual(effect.items, [{ id: "tag_shadow_clan", kind: "tag", duplicate: false }]);
+  assert.deepEqual(effect.items, [{ id: "tag_north_wind", kind: "tag", duplicate: false }]);
 });
 
 test("XP сайта продвигает пропуск один в один", () => {
@@ -245,11 +247,11 @@ test("дубль предмета → компенсация AC вместо в�
   const xp = bpTotalFor(20);
 
   // уже есть в гардеробе (куплено)
-  const duplicate = claim(freshDoc(), "free", 20, { premium: false, purchased: ["frame-12"] }, xp);
+  const duplicate = claim(freshDoc(), "free", 20, { premium: false, purchased: ["frame-winter-frost"] }, xp);
   assert.equal(duplicate.rejected, undefined);
-  assert.equal(duplicate.doc.progress.acBalance, 600, "компенсация по конфигу");
+  assert.equal(duplicate.doc.progress.acBalance, 1200, "компенсация по конфигу");
   const dupEffect = duplicate.effects.find((item) => item.type === "BATTLEPASS_CLAIMED");
-  assert.equal(dupEffect.ac, 600);
+  assert.equal(dupEffect.ac, 1200);
   assert.equal(dupEffect.items[0].duplicate, true);
   assert.equal(
     duplicate.effects.some((item) => item.type === "ITEM_GRANTED"),
@@ -261,21 +263,19 @@ test("дубль предмета → компенсация AC вместо в�
   const fresh = claim(freshDoc(), "free", 20, EXTRAS_NONE, xp);
   const grant = fresh.effects.find((item) => item.type === "ITEM_GRANTED");
   assert.ok(grant, "рамка должна попасть в гардероб");
-  assert.equal(grant.itemId, "frame-12");
+  assert.equal(grant.itemId, "frame-winter-frost");
   assert.equal(grant.kind, "frame");
   assert.equal(fresh.doc.progress.acBalance, 0, "AC без дубля не начисляется");
 });
 
-test("100-й уровень премиум: тег + AC + лучшая рамка магазина", () => {
+test("100-й уровень премиум: «Ледяная корона» + «Вечная зима» + AC", () => {
   const xp = bpTotalFor(100);
   const res = claim(freshDoc(), "premium", 100, EXTRAS_PREMIUM, xp);
   assert.equal(res.rejected, undefined);
 
-  assert.ok(res.doc.tags.tag_shogun, "«Шогун» выдан");
-  // 2 500 — награда пакета; сверху набегают достижения, открытые попутно.
-  // Раньше сумма совпадала с наградой, теперь нет: доведя пропуск до
-  // последнего уровня, игрок проходит сезон и получает «Хранителя врат».
-  // Поэтому сверяем по вкладу пакета, а не по итоговому балансу.
+  assert.ok(res.doc.tags.tag_eternal_winter, "«Вечная зима» выдана");
+  // 2 500 — награда пакета; сверху набегают достижения, открытые попутно,
+  // поэтому сверяем по вкладу пакета, а не по итоговому балансу.
   const effect = res.effects.find((item) => item.type === "BATTLEPASS_CLAIMED");
   assert.equal(effect.ac, 2500);
   assert.ok(res.doc.progress.acBalance >= 2500, "баланс не меньше награды пакета");
@@ -283,24 +283,23 @@ test("100-й уровень премиум: тег + AC + лучшая рамк�
     res.doc.achievements.ach_seasons_all?.unlockedAt,
     "100 уровней пропуска = пройденный сезон",
   );
-  const frame = effect.items.find((item) => item.kind === "frame");
-  assert.equal(frame?.id, "frame-18", "выбрана лучшая невыданная рамка");
+  assert.ok(effect.items.some((item) => item.kind === "frame" && item.id === "frame-winter-crown"), "«Ледяная корона» выдана");
   assert.equal(effect.items.filter((item) => item.kind === "tag").length, 1);
 
-  // все рамки уже есть → компенсация
-  const owned = claim(
-    freshDoc(),
-    "premium",
-    100,
-    { premium: true, purchased: ["frame-18", "frame-30", "frame-24", "frame-13"] },
-    xp,
-  );
+  // рамка уже есть → компенсация по конфигу
+  const owned = claim(freshDoc(), "premium", 100, { premium: true, purchased: ["frame-winter-crown"] }, xp);
   const ownedEffect = owned.effects.find((item) => item.type === "BATTLEPASS_CLAIMED");
-  assert.equal(ownedEffect.ac, 2500 + 5000, "вместо рамки начислено 5000 AC");
-  assert.equal(ownedEffect.items.find((item) => item.kind === "frame")?.duplicate, true);
+  assert.equal(ownedEffect.ac, 2500 + 7500, "вместо рамки начислено 7500 AC");
 
   const again = claim(res.doc, "premium", 100, EXTRAS_PREMIUM, xp);
   assert.equal(again.rejected?.reason, "bp_already_claimed");
+});
+
+test("сезон «Зимняя сказка»: ни одной рамки или тега первого сезона", () => {
+  const ids = BATTLEPASS.levels.flatMap((def) => [...(def.free ?? []), ...(def.premium ?? [])]).filter((r) => r.kind === "frame" || r.kind === "tag").map((r) => r.itemId);
+  assert.ok(ids.length >= 25, `предметов сезона: ${ids.length}`);
+  for (const id of ids) assert.ok(id.startsWith("frame-winter-") || ["tag_first_snow", "tag_snow_queen", "tag_eternal_winter", "tag_north_wind", "tag_blizzard", "tag_new_year", "tag_polar_night"].includes(id), `повтор из прошлого сезона: ${id}`);
+  assert.equal(new Set(ids).size, ids.length, "предметы внутри сезона не повторяются");
 });
 
 test("смена сезона очищает XP и отметки прошлого сезона", () => {
@@ -342,25 +341,23 @@ test("пустой документ содержит раздел боевого
   assert.deepEqual(EMPTY_DOC.battlepass.claimed, []);
 });
 
-test("супер-приз 100 уровня: оформление профиля выдаётся один раз, дубль даёт AC", () => {
+test("супер-приз 100 уровня: «Ледяная корона» выдаётся один раз, дубль даёт AC", () => {
   const xp = bpTotalFor(100);
 
   const fresh = claim(freshDoc(), "premium", 100, EXTRAS_PREMIUM, xp);
   assert.equal(fresh.rejected, undefined);
   const grants = fresh.effects.filter((item) => item.type === "ITEM_GRANTED");
   assert.ok(
-    grants.some((item) => item.itemId === "decor-hueco-mundo" && item.kind === "effect"),
-    "оформление попадает в гардероб профиля",
+    grants.some((item) => item.itemId === "frame-winter-crown" && item.kind === "frame"),
+    "рамка попадает в гардероб",
   );
-  const done = fresh.effects.find((item) => item.type === "BATTLEPASS_CLAIMED");
-  assert.ok(done.items.some((item) => item.kind === "decor" && item.duplicate === false));
 
-  const duplicate = claim(freshDoc(), "premium", 100, { premium: true, purchased: ["decor-hueco-mundo"] }, xp);
+  const duplicate = claim(freshDoc(), "premium", 100, { premium: true, purchased: ["frame-winter-crown"] }, xp);
   assert.equal(duplicate.rejected, undefined);
   const dup = duplicate.effects.find((item) => item.type === "BATTLEPASS_CLAIMED");
-  assert.ok(dup.items.some((item) => item.kind === "decor" && item.duplicate === true));
+  assert.ok(dup.items.some((item) => item.id === "frame-winter-crown" && item.duplicate === true));
   assert.equal(
-    duplicate.effects.some((item) => item.type === "ITEM_GRANTED" && item.itemId === "decor-hueco-mundo"),
+    duplicate.effects.some((item) => item.type === "ITEM_GRANTED" && item.itemId === "frame-winter-crown"),
     false,
     "дубль не выдаётся второй раз",
   );

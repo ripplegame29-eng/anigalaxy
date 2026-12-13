@@ -700,3 +700,31 @@
   transform: translateY(-2px);
   box-shadow: 0 20px 42px -12px rgba(120, 90, 255, 1), 0 0 38px -6px rgba(170, 120, 255, 0.7), inset 0 0 0 1px rgba(40, 20, 140, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 -14px 22px -14px rgba(20, 6, 90, 0.8);
 }
+
+/* ===== Зимний фон «Зимняя сказка»: пагода, луна, сияние + снег вместо лепестков ===== */
+.gb .gb-bg,
+.gb[data-v="sakura"] .gb-bg,
+.gb[data-v="aurora"] .gb-bg {
+  background: #050818 url("/banners/gacha-winter.webp") 50% 30% / cover no-repeat;
+  filter: saturate(1.08);
+}
+.gb[data-v="aurora"] .gb-bg::after { display: none; }
+.gb .gb-shade {
+  background:
+    linear-gradient(90deg, rgba(4, 7, 24, 0.92) 0%, rgba(4, 7, 24, 0.62) 34%, rgba(4, 7, 24, 0.05) 66%),
+    linear-gradient(0deg, rgba(4, 7, 24, 0.72), transparent 40%),
+    radial-gradient(45% 90% at 78% 50%, rgba(90, 130, 255, 0.24), transparent 70%);
+}
+.gb .gb-petals b {
+  height: var(--s);
+  border-radius: 50%;
+  background: #eaf2ff;
+  box-shadow: 0 0 6px rgba(170, 205, 255, 0.95);
+  animation-name: gb-snow;
+}
+@keyframes gb-snow {
+  0% { opacity: 0; transform: translate(0, 0); }
+  10% { opacity: 0.9; }
+  50% { transform: translate(18px, 190px); }
+  100% { opacity: 0; transform: translate(-10px, 400px); }
+}

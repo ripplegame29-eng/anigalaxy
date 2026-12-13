@@ -10,7 +10,8 @@ import { createPortal } from "react-dom";
 import { kindLabel, statusLabel, truncate } from "@/lib/anime";
 import { readAccount } from "@/lib/auth";
 import { noteGuestEpisode } from "@/lib/guest-wall";
-import { recordWatch, tickWatch } from "@/lib/history";
+import { lastWatched, noteWatchVoice, recordWatch, tickWatch } from "@/lib/history";
+import { readPosition, resumeSeconds, savePosition } from "@/lib/watch-pos";
 import { rememberTitle } from "@/lib/titles";
 import { usePrefs } from "@/lib/prefs";
 import { PLAYER_FILTER } from "@/lib/quality";
@@ -23,6 +24,12 @@ import type {
   TranslationOption,
 } from "@/lib/types";
 import { AltPlayer } from "./AltPlayer";
+import { SnowCap } from "./winter/SnowCap";
+import { BATTLEPASS } from "@/lib/battlepass/config";
+
+const WINTER = BATTLEPASS.theme === "winter";
+/** Снежинки над блоком плеера: детерминированно, чтобы SSR совпадал с клиентом */
+const WB_FLAKES = Array.from({ length: 34 }, (_, i) => ({ x: (i * 37 + 11) % 100, d: 9 + (i % 6) * 2.3, w: -((i * 1.7) % 14), s: 2 + (i % 4) * 1.2 }));
 
 const COMPACT_MQ = "(max-width: 900px)";
 function subscribeCompact(cb: () => void) {
@@ -265,6 +272,13 @@ export function WatchBox({
   } | null>(null);
 
   const isSerial = detail.isSerial;
+  /**
+   * Стабильный ключ тайтла для истории и позиций: у каждой озвучки Kodik свой
+   * material-id, а продолжение не должно теряться при смене голоса.
+   */
+  const posKey = initialDetail.card.shikimoriId
+    ? `sh${initialDetail.card.shikimoriId}`
+    : initialDetail.card.id;
   const titleId = initialDetail.card.id;
   const studioList =
     reloaded && reloaded.id === titleId && reloaded.list.length > 1 ? reloaded.list : translations;
@@ -456,6 +470,90 @@ export function WatchBox({
     return ep?.link ?? detail.playerLink;
   }, [detail, episode, isSerial, season]);
 
+  /**
+   * Ссылка Kodik со стартовой секундой. Позиция живёт в localStorage, поэтому
+   * собираем ссылку уже на клиенте (в следующем кадре) — iframe не грузится
+   * дважды и не расходится с серверной разметкой.
+   */
+  const [kodikSrc, setKodikSrc] = useState<{ base: string; src: string; from: number } | null>(null);
+  useEffect(() => {
+    if (!playerSrc) return;
+    const raf = requestAnimationFrame(() => {
+      const from = resumeSeconds(posKey, isSerial ? season : 1, isSerial ? episode : 1, detail.card.id);
+      let src = playerSrc;
+      if (from > 0) {
+        const sep = playerSrc.includes("?") ? "&" : "?";
+        src = `${playerSrc}${sep}start_from=${from}`;
+      }
+      setKodikSrc({ base: playerSrc, src, from });
+    });
+    return () => cancelAnimationFrame(raf);
+    // season/episode уже в playerSrc
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playerSrc, posKey]);
+
+  /**
+   * Время из плеера Kodik: он шлёт события через postMessage. Пишем позицию
+   * раз в 10 секунд и на паузе; если старт с нужной секунды не сработал —
+   * перематываем командой API один раз.
+   */
+  const kodikCtx = useRef({ key: posKey, season: 1, episode: 1, dur: 0, time: 0, from: 0, seeked: false, last: 0 });
+  useEffect(() => {
+    const ctx = kodikCtx.current;
+    // Позицию прошлой серии записываем до сброса
+    if (ctx.time > 5) savePosition(ctx.key, ctx.season, ctx.episode, ctx.time, ctx.dur || undefined);
+    ctx.key = posKey;
+    ctx.season = isSerial ? season : 1;
+    ctx.episode = isSerial ? episode : 1;
+    ctx.from = kodikSrc?.from ?? 0;
+    ctx.seeked = false;
+    ctx.dur = 0;
+    ctx.time = 0;
+  }, [posKey, isSerial, season, episode, kodikSrc]);
+  useEffect(() => {
+    const flush = () => {
+      const ctx = kodikCtx.current;
+      if (ctx.time > 5) savePosition(ctx.key, ctx.season, ctx.episode, ctx.time, ctx.dur || undefined);
+    };
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data as { key?: unknown; value?: unknown } | null;
+      if (!data || typeof data !== "object" || typeof data.key !== "string") return;
+      if (!data.key.startsWith("kodik_player")) return;
+      const frame = iframeRef.current;
+      if (frame && event.source && event.source !== frame.contentWindow) return;
+      const ctx = kodikCtx.current;
+      if (data.key === "kodik_player_duration_update") {
+        const d = Number(data.value);
+        if (Number.isFinite(d) && d > 0) ctx.dur = d;
+      } else if (data.key === "kodik_player_time_update") {
+        const t = Number(data.value);
+        if (!Number.isFinite(t)) return;
+        if (!ctx.seeked && ctx.from > 0 && t < 5 && frame?.contentWindow) {
+          ctx.seeked = true;
+          frame.contentWindow.postMessage({ key: "kodik_player_api", value: { method: "seek", seconds: ctx.from } }, "*");
+          return;
+        }
+        if (t > 5) ctx.seeked = true;
+        ctx.time = t;
+        const now = Date.now();
+        if (now - ctx.last > 10_000) {
+          ctx.last = now;
+          flush();
+        }
+      } else if (data.key === "kodik_player_pause" || data.key === "kodik_player_video_ended") {
+        if (data.key === "kodik_player_video_ended" && ctx.dur) ctx.time = ctx.dur;
+        flush();
+      }
+    };
+    window.addEventListener("message", onMessage);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      flush();
+      window.removeEventListener("message", onMessage);
+      window.removeEventListener("pagehide", flush);
+    };
+  }, []);
+
   // Спиннер, пока iframe грузится заново: сброс при смене ссылки делаем
   // паттерном «adjust state during render» — без setState внутри эффекта
   const [loadingSrc, setLoadingSrc] = useState(playerSrc);
@@ -505,6 +603,8 @@ export function WatchBox({
       season,
       episode,
       poster: detail.card.poster,
+      key: posKey,
+      tr: transId ?? undefined,
     });
 
     // Контекст серии для движка прогрессии: длительность/жанры/финал
@@ -533,6 +633,11 @@ export function WatchBox({
     season,
     episode,
   ]);
+
+  // Озвучку тоже помним: «продолжить» вернёт тот же голос
+  useEffect(() => {
+    if (transId != null) noteWatchVoice(posKey, transId);
+  }, [posKey, transId]);
 
   /**
    * Минуты просмотра: чужой iframe Kodik прочитать нельзя, поэтому время
@@ -727,7 +832,29 @@ export function WatchBox({
         return;
       }
       if (sParam && initialDetail.seasons.some((s) => s.number === sParam)) setSeason(sParam);
-      if (epParam) setEpisode(epParam);
+      if (epParam) {
+        setEpisode(epParam);
+        return;
+      }
+      // Без явной серии в ссылке продолжаем с последней открытой
+      // (тот же сезон, серия и озвучка). Досмотренную — сразу со следующей.
+      if (!initialDetail.isSerial) return;
+      const rec = lastWatched(posKey, [initialDetail.card.id, ...translations.map((t) => t.mediaId)]);
+      if (!rec) return;
+      const seasonObj = initialDetail.seasons.find((s) => s.number === rec.season) ?? null;
+      let ep = rec.episode;
+      const pos = readPosition(posKey, rec.season, rec.episode);
+      if (pos.at > 0 && pos.t === 0 && pos.d && seasonObj) {
+        const i = seasonObj.episodes.findIndex((e) => e.number === rec.episode);
+        if (i >= 0 && i + 1 < seasonObj.episodes.length) ep = seasonObj.episodes[i + 1].number;
+      }
+      const voice = !trParam && rec.tr != null && rec.tr !== transId ? studioList.find((t) => t.id === rec.tr) : undefined;
+      if (voice) {
+        void switchTranslation(voice, { silent: true, keepEpisode: ep, season: rec.season });
+        return;
+      }
+      if (seasonObj) setSeason(rec.season);
+      setEpisode(ep);
     });
     return () => cancelAnimationFrame(raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -929,8 +1056,16 @@ export function WatchBox({
   const ambient = prefs.ambient;
 
   return (
-    <section id="watch" className="scroll-mt-24">
+    <section id="watch" className={`scroll-mt-24${WINTER ? " wb-winter" : ""}`}>
+      {WINTER ? (
+        <div className="wb-snow" aria-hidden>
+          {WB_FLAKES.map((f, i) => (
+            <i key={i} style={{ left: `${f.x}%`, animationDuration: `${f.d}s`, animationDelay: `${f.w}s`, width: f.s, height: f.s }} />
+          ))}
+        </div>
+      ) : null}
       <div className="wb-card grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        {WINTER ? <SnowCap seed={7} className="wb-cap-card" /> : null}
         {/* ------------------------- Плеер ------------------------- */}
         <div className="wb-main min-w-0">
           {/* Телефон: шапка просмотра — назад, название, серия */}
@@ -1022,6 +1157,7 @@ export function WatchBox({
                 year={detail.card.year}
                 episode={episode}
                 titleId={detail.card.id}
+                posId={posKey}
                 backend={playSource === "anigalaxy" ? "kodik" : playSource}
                 alias={playSource === "anilibria" ? ani?.alias : undefined}
                 cvhId={detail.card.shikimoriId}
@@ -1052,10 +1188,11 @@ export function WatchBox({
               // cross-site кадру Kodik выдаёт отказ («Disallowed by permissions
               // policy»): полноэкранный режим, автозапуск и PiP не работали.
               <>
+                {kodikSrc && kodikSrc.base === playerSrc && (
                 <iframe
                   key={`${playerSrc}:${shield ? "s" : "o"}`}
                   ref={iframeRef}
-                  src={playerSrc}
+                  src={kodikSrc.src}
                   title="Плеер Kodik"
                   className="absolute inset-0 h-full w-full transition-[filter] duration-500 ease-out"
                   style={{ filter: PLAYER_FILTER }}
@@ -1065,6 +1202,7 @@ export function WatchBox({
                   loading="lazy"
                   onLoad={() => setPlayerLoading(false)}
                 />
+                )}
                 <button
                   type="button"
                   onClick={() => { setPlayerLoading(true); setShield(!shield); }}

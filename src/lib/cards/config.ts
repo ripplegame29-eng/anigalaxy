@@ -60,6 +60,15 @@ export const PACK = {
   premiumBonusLuck: 1.05,
 } as const;
 
+/** Наборы паков в стиле «сцены с прожекторами»: платим за pay, получаем n = pay + gift паков; legend — гарантированных легендарных пака */
+export const PACK_SETS: { n: number; pay: number; gift: number; legend: number; name: string; tag: string }[] = [
+  { n: 1, pay: 1, gift: 0, legend: 0, name: "На пробу", tag: "1 пак" },
+  { n: 10, pay: 10, gift: 0, legend: 0, name: "Первая снежинка", tag: "10 паков" },
+  { n: 22, pay: 20, gift: 2, legend: 0, name: "Снегопад", tag: "20 паков" },
+  { n: 60, pay: 50, gift: 10, legend: 2, name: "Новогодняя ночь", tag: "50 паков" },
+  { n: 125, pay: 100, gift: 25, legend: 4, name: "Бой курантов", tag: "100 паков" },
+];
+
 export const SPLIT = {
   freeDaily: 7,
   premiumFreeDaily: 15,

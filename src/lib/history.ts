@@ -20,6 +20,10 @@ export interface WatchRecord {
   /** Когда открыли, мс */
   at: number;
   poster?: string;
+  /** Стабильный ключ тайтла (не меняется при смене озвучки) */
+  key?: string;
+  /** Озвучка, с которой смотрели */
+  tr?: number;
 }
 
 export interface WatchState {
@@ -80,6 +84,8 @@ export interface WatchInput {
   season: number;
   episode: number;
   poster?: string;
+  key?: string;
+  tr?: number;
 }
 
 /** Отметить открытие серии: поднимает её в начало истории */
@@ -96,6 +102,8 @@ export function recordWatch(input: WatchInput): void {
       episode: input.episode,
       at: Date.now(),
       poster: input.poster,
+      ...(input.key ? { key: input.key } : {}),
+      ...(typeof input.tr === "number" ? { tr: input.tr } : {}),
     };
     return {
       ...current,
@@ -103,6 +111,23 @@ export function recordWatch(input: WatchInput): void {
       dayEpisodes: current.dayEpisodes + 1,
     };
   });
+}
+
+/** Запомнить озвучку у последней записи тайтла (без счётчиков) */
+export function noteWatchVoice(key: string, tr: number): void {
+  watchStore.update((state) => {
+    const i = state.records.findIndex((r) => r.key === key);
+    if (i < 0 || state.records[i].tr === tr) return state;
+    const records = state.records.slice();
+    records[i] = { ...records[i], tr };
+    return { ...state, records };
+  });
+}
+
+/** Последняя открытая серия тайтла: по стабильному ключу или любому id его озвучек */
+export function lastWatched(key: string, ids: string[]): WatchRecord | null {
+  const set = new Set(ids);
+  return watchStore.get().records.find((r) => r.key === key || set.has(r.id)) ?? null;
 }
 
 /** Накопление секунд присутствия у плеера (шаг — 15 с) */

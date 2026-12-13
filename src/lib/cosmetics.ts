@@ -649,6 +649,30 @@ export const FRAMES: FrameItem[] = [
   // награда достижения прогрессии «Хранитель» (reward.frameId)
   { id: "frame-14", name: "Король поля", rarity: "epic", img: "/frames/frame-14.svg?v=2", unlock: {} },
   { id: "frame-18", name: "Золотые крылья", rarity: "legendary", img: "/frames/frame-18.svg?v=2", unlock: { price: 5000 } },
+  // Зимний сезон боевого пропуска «Зимняя сказка»: только за пропуск, в магазине не продаются
+  { id: "frame-winter-frost", name: "Иней", rarity: "rare", img: "/frames/winter-frost.svg", fx: "ice", unlock: { grant: "Боевой пропуск · Зимняя сказка" } },
+  { id: "frame-winter-aurora", name: "Северное сияние", rarity: "epic", img: "/frames/winter-aurora.svg", fx: "ice", unlock: { grant: "Боевой пропуск · Зимняя сказка" } },
+  { id: "frame-winter-crown", name: "Ледяная корона", rarity: "legendary", img: "/frames/winter-crown.svg", scale: 1.44, fx: "ice", unlock: { grant: "Боевой пропуск · Зимняя сказка" } },
+  { id: "frame-winter-lace", name: "Снежное кружево", rarity: "rare", img: "/frames/winter-lace.svg", scale: 1.5, fx: "ice", unlock: { grant: "Боевой пропуск · Зимняя сказка" } },
+  { id: "frame-winter-icicles", name: "Сосульки", rarity: "rare", img: "/frames/winter-icicles.svg", scale: 1.5, fx: "ice", unlock: { grant: "Боевой пропуск · Зимняя сказка" } },
+  { id: "frame-winter-holly", name: "Остролист", rarity: "rare", img: "/frames/winter-holly.svg", scale: 1.5, fx: "ice", unlock: { grant: "Боевой пропуск · Зимняя сказка" } },
+  { id: "frame-winter-gift", name: "Подарочная лента", rarity: "rare", img: "/frames/winter-gift.svg", scale: 1.5, fx: "ice", unlock: { grant: "Боевой пропуск · Зимняя сказка" } },
+  { id: "frame-winter-thorns", name: "Морозные шипы", rarity: "rare", img: "/frames/winter-thorns.svg", scale: 1.5, fx: "ice", unlock: { grant: "Боевой пропуск · Зимняя сказка" } },
+  { id: "frame-winter-moonlit", name: "Лунная ночь", rarity: "rare", img: "/frames/winter-moonlit.svg", scale: 1.5, fx: "ice", unlock: { grant: "Боевой пропуск · Зимняя сказка" } },
+  { id: "frame-winter-bells", name: "Колокольчики", rarity: "rare", img: "/frames/winter-bells.svg", scale: 1.5, fx: "ice", unlock: { grant: "Боевой пропуск · Зимняя сказка" } },
+  { id: "frame-winter-stardust", name: "Звёздная пыль", rarity: "rare", img: "/frames/winter-stardust.svg", scale: 1.5, fx: "ice", unlock: { grant: "Боевой пропуск · Зимняя сказка" } },
+  { id: "frame-winter-blizzard", name: "Метель", rarity: "epic", img: "/frames/winter-blizzard.svg", scale: 1.5, fx: "ice", unlock: { grant: "Боевой пропуск · Зимняя сказка" } },
+  { id: "frame-winter-wreath", name: "Еловый венок", rarity: "epic", img: "/frames/winter-wreath.svg", scale: 1.5, fx: "ice", unlock: { grant: "Боевой пропуск · Зимняя сказка" } },
+  { id: "frame-winter-clock", name: "Бой курантов", rarity: "epic", img: "/frames/winter-clock.svg", scale: 1.5, fx: "ice", unlock: { grant: "Боевой пропуск · Зимняя сказка" } },
+  { id: "frame-winter-fireworks", name: "Новогодний салют", rarity: "epic", img: "/frames/winter-fireworks.svg", scale: 1.5, fx: "ice", unlock: { grant: "Боевой пропуск · Зимняя сказка" } },
+  { id: "frame-winter-snowglobe", name: "Снежный шар", rarity: "epic", img: "/frames/winter-snowglobe.svg", scale: 1.5, fx: "ice", unlock: { grant: "Боевой пропуск · Зимняя сказка" } },
+  { id: "frame-winter-frostglass", name: "Иней на стекле", rarity: "epic", img: "/frames/winter-frostglass.svg", scale: 1.5, fx: "ice", unlock: { grant: "Боевой пропуск · Зимняя сказка" } },
+  { id: "frame-winter-antlers", name: "Оленьи рога", rarity: "epic", img: "/frames/winter-antlers.svg", scale: 1.5, fx: "ice", unlock: { grant: "Боевой пропуск · Зимняя сказка" } },
+  { id: "frame-winter-crystals", name: "Хрустальные снежинки", rarity: "epic", img: "/frames/winter-crystals.svg", scale: 1.5, fx: "ice", unlock: { grant: "Боевой пропуск · Зимняя сказка" } },
+  { id: "frame-winter-polestar", name: "Полярная звезда", rarity: "legendary", img: "/frames/winter-polestar.svg", scale: 1.5, fx: "ice", unlock: { grant: "Боевой пропуск · Зимняя сказка" } },
+  { id: "frame-winter-roses", name: "Ледяные розы", rarity: "legendary", img: "/frames/winter-roses.svg", scale: 1.5, fx: "ice", unlock: { grant: "Боевой пропуск · Зимняя сказка" } },
+  { id: "frame-winter-iceflame", name: "Ледяное пламя", rarity: "legendary", img: "/frames/winter-iceflame.svg", scale: 1.5, fx: "ice", unlock: { grant: "Боевой пропуск · Зимняя сказка" } },
+  { id: "frame-winter-halo", name: "Кристальный ореол", rarity: "legendary", img: "/frames/winter-halo.svg", scale: 1.5, fx: "ice", unlock: { grant: "Боевой пропуск · Зимняя сказка" } },
 ];
 
 /**

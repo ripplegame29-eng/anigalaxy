@@ -1,4 +1,8 @@
 import { useId } from "react";
+import { BATTLEPASS } from "@/lib/battlepass/config";
+
+/** Основной градиент иконок: алый у «Hueco Mundo», лёд у зимнего сезона */
+const MAIN = BATTLEPASS.theme === "winter" ? ["#eaf7ff", "#4fb0ff", "#1d4fd8"] : ["#ffd1da", "#ff4d6e", "#a3102f"];
 
 /**
  * Премиальные анимированные SVG боевого пропуска — вместо эмодзи.
@@ -11,9 +15,9 @@ function Defs({ id }: { id: string }) {
   return (
     <defs>
       <linearGradient id={`${id}r`} x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stopColor="#ffd1da" />
-        <stop offset=".5" stopColor="#ff4d6e" />
-        <stop offset="1" stopColor="#a3102f" />
+        <stop offset="0" stopColor={MAIN[0]} />
+        <stop offset=".5" stopColor={MAIN[1]} />
+        <stop offset="1" stopColor={MAIN[2]} />
       </linearGradient>
       <linearGradient id={`${id}g`} x1="0" y1="0" x2="1" y2="1">
         <stop offset="0" stopColor="#fff3c4" />

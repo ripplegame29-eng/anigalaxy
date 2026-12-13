@@ -27,6 +27,8 @@ export interface GameCardProps {
   count?: number;
   /** Показать характеристики */
   stats?: boolean;
+  /** Статы дуэли «Битва вселенных»: Ки, атака, здоровье — выводятся в той же плашке */
+  duel?: { cost: number; atk: number; hp: number; hurt?: boolean; buff?: boolean };
   /** Оживить арт (эпические и выше): дыхание, блики, частицы */
   live?: boolean;
   /** Ступень пробуждения (0..2) */
@@ -57,7 +59,7 @@ export function RankMark({ rank }: { rank: number }) {
 }
 
 /** Карточка персонажа: арт + рамка ранга + плашка имени. Размер задаёт родитель (ширина). */
-export function GameCard({ cardId, foil, level = 1, selected, dim, locked, count, stats = true, unknown, live, evo = 0, sizes = "(max-width: 640px) 46vw, 240px", onClick, className = "", children }: GameCardProps) {
+export function GameCard({ cardId, foil, level = 1, selected, dim, locked, count, stats = true, duel, unknown, live, evo = 0, sizes = "(max-width: 640px) 46vw, 240px", onClick, className = "", children }: GameCardProps) {
   const def = cardDef(cardId);
   // Арт пробуем загрузить всегда: список артов на клиенте мог устареть, а битый файл
   // тогда превращается в заглушку с инициалами, а не в пустую рамку
@@ -143,7 +145,22 @@ export function GameCard({ cardId, foil, level = 1, selected, dim, locked, count
               {def.name}
             </b>
             <small>{def.series}</small>
-            {stats ? (
+            {duel ? (
+              <div className="gc-stats gc-stats-duel">
+                <span className="gd-ki">
+                  <Ico name="bolt" size={12} />
+                  {duel.cost}
+                </span>
+                <span className={duel.buff ? "gd-up" : undefined}>
+                  <Ico name="sword" size={12} />
+                  {duel.atk}
+                </span>
+                <span className={duel.hurt ? "gd-hurt" : undefined}>
+                  <Ico name="heart" size={12} />
+                  {duel.hp}
+                </span>
+              </div>
+            ) : stats ? (
               <div className="gc-stats">
                 <span>
                   <Ico name="sword" size={12} />

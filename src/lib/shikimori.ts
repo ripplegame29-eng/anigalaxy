@@ -396,3 +396,47 @@ export async function userLists(nick: string): Promise<{ rates: UserRate[]; favo
   }
   return { rates, favourites };
 }
+
+/* ------------------------- Граф франшизы ----------------------------- */
+
+export interface FranchiseNode {
+  id: number;
+  name: string;
+  /** «TV Сериал», «Фильм», «OVA», «Спецвыпуск»… */
+  kind?: string;
+  year?: number | null;
+  /** Дата выхода, unix-секунды */
+  date?: number | null;
+}
+
+export interface FranchiseLink {
+  source_id: number;
+  target_id: number;
+  /** sequel, prequel, side_story, spin_off, character, other… */
+  relation: string;
+}
+
+/**
+ * Все части франшизы со связями между ними (`/api/animes/{id}/franchise`).
+ * Связи нужны, чтобы отсечь «соседей» по персонажам и рекламу.
+ */
+export async function franchiseGraph(
+  shikimoriId?: number,
+): Promise<{ nodes: FranchiseNode[]; links: FranchiseLink[] } | null> {
+  if (!shikimoriId) return null;
+  try {
+    return await memo(`franchise:${shikimoriId}`, 360 * MINUTE, async () => {
+      const data = await api<{ nodes?: FranchiseNode[]; links?: FranchiseLink[] }>(
+        `/api/animes/${shikimoriId}/franchise`,
+      );
+      return { nodes: data.nodes ?? [], links: data.links ?? [] };
+    });
+  } catch {
+    return null;
+  }
+}
+
+/** Постер Shikimori по id (для частей, которых нет в Kodik) */
+export function shikimoriPoster(id: number): string {
+  return `https://shikimori.io/system/animes/original/${id}.jpg`;
+}

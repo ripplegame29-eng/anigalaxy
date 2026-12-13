@@ -41,8 +41,8 @@ export function GachaBanner({ variant = "aurora" }: { variant?: GachaVariant }) 
 
         <span className="gb-kanji" aria-hidden>召喚</span>
         <span className="gb-petals" aria-hidden>
-          {Array.from({ length: 9 }).map((_, i) => (
-            <b key={i} style={{ ["--x" as string]: `${(i * 41 + 7) % 100}%`, ["--d" as string]: `${9 + (i % 4) * 2}s`, ["--w" as string]: `${-i * 1.3}s`, ["--s" as string]: `${8 + (i % 3) * 4}px` } as CSSProperties} />
+          {Array.from({ length: 26 }).map((_, i) => (
+            <b key={i} style={{ ["--x" as string]: `${(i * 37 + 5) % 100}%`, ["--d" as string]: `${8 + (i % 5) * 2.2}s`, ["--w" as string]: `${-i * 0.9}s`, ["--s" as string]: `${2 + (i % 4) * 1.5}px` } as CSSProperties} />
           ))}
         </span>
 

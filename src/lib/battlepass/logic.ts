@@ -280,6 +280,8 @@ export function bpFrameOwned(frameId: string, ctx: BpOwnedCtx): boolean {
   if (!frame) return false;
   if (ctx.purchased.includes(frameId)) return true;
   const unlock = frame.unlock;
+  // выдаётся только наградой (пропуск, лидерборд) — есть лишь у получивших
+  if (unlock.grant) return false;
   if (unlock.price) return false;
   if (unlock.premium) return false;
   if (unlock.achievement) return ctx.achievements.includes(unlock.achievement);

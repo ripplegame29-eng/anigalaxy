@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { cardDef } from "@/lib/cards/catalog";
 import { PACK, RANKS } from "@/lib/cards/config";
-import { sfx } from "@/lib/cards/sound";
+import { setSound, useSoundOn } from "@/lib/cards/sound";
+import { PackOpen } from "../duel/sections/PackOpen";
+import { duelLeagueOf } from "../duel/paths";
 import { act, type CardsState } from "@/lib/cards/client";
 import { ShopTab } from "./ShopTab";
 import { GameCard } from "./GameCard";
@@ -32,15 +34,6 @@ const readQuick = (): boolean => {
     return false;
   }
 };
-const reduced = (): boolean => {
-  try {
-    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  } catch {
-    return false;
-  }
-};
-const wait = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
-
 const PAY_CUR: Record<Pay, CurKey> = { token: "packs", diamonds: "diamonds", dust: "dust" };
 
 /** Упаковка набора для сцены: у одиночного пака своя анимация открытия, у наборов — общий арт */
@@ -69,10 +62,11 @@ export function PacksTab({ s }: { s: CardsState }) {
   const [sel, setSel] = useState(0);
   const [results, setResults] = useState<PackResult[]>([]);
   const [phase, setPhase] = useState<PackPhase>("idle");
-  const [tier, setTier] = useState<string | undefined>(undefined);
   const [look, setLook] = useState<number | null>(null);
   const [gal, setGal] = useState(false);
   const [ring, setRing] = useState(false);
+  const [opening, setOpening] = useState<{ cards: string[]; pick: boolean; fresh: string[]; title: string; packs: number } | null>(null);
+  const soundOn = useSoundOn();
   const now = useNow(60_000);
   const alive = useRef(true);
   useEffect(() => {
@@ -123,36 +117,40 @@ export function PacksTab({ s }: { s: CardsState }) {
   const open = (count: number) =>
     run(async () => {
       if (reason) return;
-      const fast = reduced();
       setPhase("charge");
-      sfx("charge");
-      const t0 = Date.now();
+      const had = new Set(s.inventory.map((x) => x.cardId));
       const r = await act<{ results: PackResult[]; pending: string[] | null }>("open", { count, pay: effectivePay, quick });
       if (!alive.current) return;
-      if (!r.ok) {
-        setPhase("idle");
-        setTier(undefined);
-        return toast(r.error, true);
-      }
-      /* анимация — только после реального ответа сервера */
-      const spent = Date.now() - t0;
-      if (!fast && spent < 650) await wait(650 - spent);
-      if (!alive.current) return;
-      /* интрига: пак наливается цветом лучшей карты; чем реже — тем дольше */
-      const best = Math.max(0, ...r.result.results.flatMap((x) => [...x.offers, x.chosen?.cardId ?? ""]).map((id) => cardDef(id)?.rank ?? 0));
-      if (best >= 2) {
-        setTier(RANKS[best]?.key);
-        if (!fast) await wait(best >= 3 ? 1000 : 520);
-        if (!alive.current) return;
-      }
-      setPhase("burst");
-      sfx("burst");
-      if (!fast) await wait(560);
-      if (!alive.current) return;
       setPhase("idle");
-      setTier(undefined);
-      setResults(r.result.results);
+      if (!r.ok) return toast(r.error, true);
+      const got = r.result.results.filter((x) => x.chosen).map((x) => x.chosen!.cardId);
+      const title = `Пак «Зимняя сказка»${count > 1 ? ` ×${count}` : ""}`;
+      const dust = r.result.results.reduce((a, x) => a + x.dustBack, 0);
+      if (dust) toast(`Дубли превращены в пыль: +${fmt(dust)}`);
+      if (r.result.pending?.length) {
+        const ids = r.result.pending;
+        if (got.length) toast(`Ещё ${got.length} ${got.length === 1 ? "карта" : "карт"} уже в коллекции`);
+        setOpening({ cards: ids, pick: true, fresh: ids.filter((x) => !had.has(x)), title, packs: count });
+        return;
+      }
+      if (!got.length) return;
+      const top = [...got].sort((a, b) => (cardDef(b)?.rank ?? 0) - (cardDef(a)?.rank ?? 0)).slice(0, 12);
+      if (got.length > 12) toast(`Остальные ${got.length - 12} карт уже в коллекции`);
+      // лучшие карты — в центре ряда
+      const mid: string[] = [];
+      top.forEach((id, k) => (k % 2 ? mid.push(id) : mid.unshift(id)));
+      setOpening({ cards: top.length <= 6 ? mid : top, pick: false, fresh: top.filter((x) => !had.has(x)), title, packs: count });
     });
+
+  const pickInScene = async (index: number): Promise<boolean> => {
+    const r = await act<PackResult>("pick", { index });
+    if (!r.ok) {
+      toast(r.error, true);
+      return false;
+    }
+    if (r.result.dustBack) toast(`Остальные карты ушли в пыль: +${fmt(r.result.dustBack)}`);
+    return true;
+  };
 
   const pickCard = (index: number) =>
     run(async () => {
@@ -263,7 +261,7 @@ export function PacksTab({ s }: { s: CardsState }) {
           </div>
         </div>
       ) : (
-        <PackStage phase={phase} tier={tier} blocked={!!reason && !loading} art={BUNDLE_ART[sel]} onOpen={() => void open(bundle.n)} />
+        <PackStage phase={phase} blocked={!!reason && !loading} art={BUNDLE_ART[sel]} onOpen={() => void open(bundle.n)} />
       )}
     </div>
   );
@@ -329,6 +327,13 @@ export function PacksTab({ s }: { s: CardsState }) {
                 );
               })}
             </div>
+            <button type="button" className={`cg-snd${soundOn ? " on" : ""}`} aria-pressed={soundOn} title={soundOn ? "Выключить звук" : "Включить звук"} onClick={() => setSound(!soundOn)}>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M11 5 6 9H3v6h3l5 4V5z" />
+                {soundOn ? <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" /> : <path d="m16 9 5 6M21 9l-5 6" />}
+              </svg>
+              {soundOn ? "Звук" : "Без звука"}
+            </button>
             <label className="cg-switch" title="Лучшая карта из тройки забирается сразу, без выбора">
               <input type="checkbox" checked={quick} onChange={toggleQuick} />
               <i />
@@ -510,6 +515,8 @@ export function PacksTab({ s }: { s: CardsState }) {
       )}
 
       {look !== null && fan[look] && <CardViewer ids={fan} index={look} onIndex={setLook} onClose={() => setLook(null)} owned={s.inventory.some((c) => c.cardId === fan[look])} />}
+
+      {opening ? <PackOpen {...opening} backId={duelLeagueOf(s.wallet.rating).id} onPick={pickInScene} onClose={() => setOpening(null)} /> : null}
 
       {chosen.length > 0 && (
         <Reveal

@@ -12,11 +12,11 @@ import { WatchBox } from "@/components/WatchBox";
 import { WatchButton } from "@/components/WatchButton";
 import { TitleActions } from "@/components/TitleActions";
 import { FranchiseTimeline, type FranchiseItem } from "@/components/FranchiseTimeline";
+import { franchiseTimeline } from "@/lib/franchise";
 import { ScreenshotsGallery } from "@/components/ScreenshotsGallery";
 import { CommentsBlock } from "@/components/comments/CommentsBlock";
 import { TitleCards } from "@/components/TitleCards";
 import {
-  cardKey,
   formatRating,
   formatVotes,
   kindLabel,
@@ -25,7 +25,6 @@ import {
   truncate,
 } from "@/lib/anime";
 import {
-  franchise,
   getTranslations,
   getTitleDetail,
   similar,
@@ -125,7 +124,7 @@ export default async function TitlePage({ params }: PageParams) {
     await Promise.all([
       getTranslations(id).catch(() => []),
       similar(detail.card).catch(() => []),
-      franchise(detail.card).catch(() => []),
+      franchiseTimeline(detail.card).catch(() => []),
       shikimoriScreenshots(detail.card.shikimoriId).catch(() => []),
       shikimoriTrailer(detail.card.shikimoriId, detail.card.title).catch(() => null),
       shikimoriNextEpisode(detail.card.shikimoriId).catch(() => null),
@@ -142,7 +141,7 @@ export default async function TitlePage({ params }: PageParams) {
     year: item.year,
     kind: item.kind,
     poster: item.poster,
-    current: cardKey(item) === cardKey(card),
+    current: item.current,
   }));
 
   // Кадры Shikimori — основной источник; если API недоступен, берём те,

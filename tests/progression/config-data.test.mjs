@@ -47,8 +47,8 @@ const FAMILIES = [
   "medal",
 ];
 
-test(`данные: ровно 48 тегов, id и имена уникальны`, () => {
-  assert.equal(cfg.tags.length, 48, "тегов должно быть 48 (§9.2)");
+test(`данные: ровно 55 тегов, id и имена уникальны`, () => {
+  assert.equal(cfg.tags.length, 55, "тегов должно быть 55 (§9.2 + 7 зимних)");
   const ids = new Set();
   const names = new Set();
   for (const tag of cfg.tags) {
@@ -125,7 +125,7 @@ test("данные: визуал тегов полон, эффекты есть 
 
 test("FIX: иконки всех тегов уникальны и разные", () => {
   const icons = cfg.tags.map((tag) => tag.visual.icon);
-  assert.equal(new Set(icons).size, 48, "иконки должны различаться попарно");
+  assert.equal(new Set(icons).size, 55, "иконки должны различаться попарно");
   for (const tag of cfg.tags) {
     assert.ok(tag.visual.icon.length >= 20, `слишком простая иконка у ${tag.id}`);
   }
@@ -133,12 +133,12 @@ test("FIX: иконки всех тегов уникальны и разные",
 
 test("FIX: палитры всех тегов уникальны попарно (минимум 3 отличия)", () => {
   const pairs = cfg.tags.map((tag) => `${tag.visual.c}|${tag.visual.c2}`);
-  assert.equal(new Set(pairs).size, 48, "пары (c, c2) должны различаться у всех тегов");
+  assert.equal(new Set(pairs).size, 55, "пары (c, c2) должны различаться у всех тегов");
 });
 
 test("FIX: итоговые наборы эффектов всех тегов уникальны попарно", () => {
   const sets = cfg.tags.map((tag) => [...effectSet(tag)].sort().join(","));
-  assert.equal(new Set(sets).size, 48, `наборы эффектов должны быть разными: ${sets}`);
+  assert.equal(new Set(sets).size, 55, `наборы эффектов должны быть разными: ${sets}`);
   // ни один собственный эффект тега не теряется при объединении с полом
   for (const tag of cfg.tags) {
     for (const effect of tag.visual.effects) {

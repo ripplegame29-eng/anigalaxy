@@ -834,3 +834,14 @@ html[data-eco="on"] .cg *::before,
 html[data-eco="on"] .cg *::after {
   animation-iteration-count: 1 !important;
 }
+
+/* Кнопка звука у кошелька паков */
+.cg-snd { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 12px; border: 1px solid rgba(120, 170, 255, .18); background: rgba(255, 255, 255, .035); color: rgba(220, 232, 255, .55); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; flex: none; transition: color .15s, background .15s, border-color .15s, box-shadow .15s; }
+.cg-snd:hover { color: #fff; border-color: rgba(120, 170, 255, .4); }
+.cg-snd.on { color: #fff; background: linear-gradient(135deg, rgba(47, 107, 255, .28), rgba(90, 168, 255, .16)); border-color: rgba(90, 168, 255, .55); box-shadow: 0 0 16px rgba(59, 130, 255, .3); }
+.cg-snd svg { color: #7fb2ff; }
+.cg-snd:not(.on) svg { color: rgba(220, 232, 255, .45); }
+
+/* Возврат к пакам (вкладки разделов убраны со страницы карточек) */
+.cg-back-packs { display: inline-flex; align-items: center; gap: 8px; height: 40px; margin: 22px 0 6px; padding: 0 16px; border-radius: 12px; border: 1px solid rgba(120, 170, 255, .22); background: rgba(12, 20, 44, .7); color: #cfe0ff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; position: relative; z-index: 1; transition: border-color .15s, color .15s; }
+.cg-back-packs:hover { color: #fff; border-color: rgba(120, 170, 255, .5); }

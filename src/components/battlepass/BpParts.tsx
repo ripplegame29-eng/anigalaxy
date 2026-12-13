@@ -11,6 +11,11 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { plural } from "@/components/battlepass/model";
+import { GameCard } from "@/components/cards/GameCard";
+import { SnowCap } from "@/components/winter/SnowCap";
+import { PASS_CARDS, PASS } from "@/lib/cards/season";
+import { cardDef } from "@/lib/cards/catalog";
+import { RANKS } from "@/lib/cards/config";
 import { BATTLEPASS } from "@/lib/battlepass/logic";
 
 export type BpTab = "rewards" | "tasks";
@@ -33,22 +38,37 @@ export interface BpHeroProps {
 }
 
 const SEASON = BATTLEPASS.name.split("·").map((part) => part.trim());
+const WINTER = BATTLEPASS.theme === "winter";
+/** Цвета кольца уровня под тему сезона */
+const RING = WINTER
+  ? { dots: "rgba(160,210,255,.35)", hd: ["#9fd8ff", "#3b82f6"], g: ["#bfe8ff", "#4fa8ff", "#ffd36b"] }
+  : { dots: "rgba(255,150,170,.35)", hd: ["#ff7a94", "#ff3d62"], g: ["#ff9fb4", "#ff3d62", "#ffd9a0"] };
 
 export function BpHero(props: BpHeroProps) {
   const { tab, onTab, level, maxLevel, fraction, into, need, xpLeftToFinal, claimables, totalCards, missionsDone, missionsTotal, heroRef } = props;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [daysLeft, setDaysLeft] = useState<number | null>(null);
+  const [left, setLeft] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    const t = window.setTimeout(() => {
+    const tick = () => {
       setDaysLeft(Math.max(0, Math.ceil((BATTLEPASS.to - Date.now()) / 86_400_000)));
+      setLeft(timeLeft(BATTLEPASS.to - Date.now()));
+    };
+    const t = window.setTimeout(() => {
+      tick();
       setReady(true);
     }, 250);
-    return () => window.clearTimeout(t);
+    // зимой показываем д/ч/мин — обновляем раз в 30 с
+    const iv = WINTER ? window.setInterval(tick, 30_000) : 0;
+    return () => {
+      window.clearTimeout(t);
+      if (iv) window.clearInterval(iv);
+    };
   }, []);
 
-  /* Песчинки на canvas + параллакс фона от курсора */
+  /* Песчинки (зимой — снежинки) на canvas + параллакс фона от курсора */
   useEffect(() => {
     const hero = heroRef.current;
     const cv = canvasRef.current;
@@ -86,7 +106,16 @@ export function BpHero(props: BpHeroProps) {
       if (!ctx) return;
       ctx.clearRect(0, 0, W, H);
       for (const p of P) {
-        if (!still) {
+        if (!still && WINTER) {
+          // Снег: падает вниз и покачивается
+          p.y += p.v * 1.6;
+          p.x += Math.sin(performance.now() / 1300 + p.r * 9) * 0.0006 + p.d * 0.4;
+          if (p.y > 1.02) {
+            p.y = -0.02;
+            p.x = Math.random();
+          }
+          if (p.x > 1.02) p.x = -0.02;
+        } else if (!still) {
           p.x += p.v;
           p.y += p.d;
           if (p.x > 1.02) {
@@ -128,6 +157,7 @@ export function BpHero(props: BpHeroProps) {
       <canvas className="bp2-sand" ref={canvasRef} aria-hidden />
       <div className="bp2-w">
         <div className="bp2-seg" role="tablist" aria-label="Разделы пропуска">
+          {WINTER ? <SnowCap seed={1} /> : null}
           <button type="button" role="tab" aria-selected={tab === "rewards"} className="bp2-sg" onClick={() => onTab("rewards")}>
             <svg viewBox="0 0 24 24" aria-hidden><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3" /></svg>
             <span>
@@ -146,6 +176,9 @@ export function BpHero(props: BpHeroProps) {
 
         <div className="bp2-hg">
           <div className="bp2-lv">
+            {WINTER ? (
+              <img className="bp2-lv-star" src="/bp/winter/ice-star.svg" alt="" aria-hidden draggable={false} />
+            ) : null}
             <svg viewBox="0 0 210 210" aria-hidden>
               <circle cx="105" cy="105" r="96" fill="none" stroke="rgba(255,255,255,.08)" strokeWidth="8" />
               <circle
@@ -160,7 +193,7 @@ export function BpHero(props: BpHeroProps) {
                 strokeDasharray={`${ready ? pct : 0} 100`}
                 style={{ transition: "stroke-dasharray 1.6s cubic-bezier(.2,.8,.2,1)" }}
               />
-              <circle cx="105" cy="105" r="104" fill="none" stroke="rgba(255,150,170,.35)" strokeWidth="5" strokeDasharray="0.4 2.7" />
+              <circle cx="105" cy="105" r="104" fill="none" stroke={RING.dots} strokeWidth="5" strokeDasharray="0.4 2.7" />
               <g className="bp2-head" style={{ transform: `rotate(${ready ? pct * 3.6 : 0}deg)` }}>
                 <circle cx="201" cy="105" r="9" fill="url(#bp2hd)" />
                 <circle cx="201" cy="105" r="3.2" fill="#fff" />
@@ -168,13 +201,13 @@ export function BpHero(props: BpHeroProps) {
               <defs>
                 <radialGradient id="bp2hd">
                   <stop offset="0" stopColor="#fff" />
-                  <stop offset=".4" stopColor="#ff7a94" stopOpacity=".9" />
-                  <stop offset="1" stopColor="#ff3d62" stopOpacity="0" />
+                  <stop offset=".4" stopColor={RING.hd[0]} stopOpacity=".9" />
+                  <stop offset="1" stopColor={RING.hd[1]} stopOpacity="0" />
                 </radialGradient>
                 <linearGradient id="bp2g">
-                  <stop offset="0" stopColor="#ff9fb4" />
-                  <stop offset=".6" stopColor="#ff3d62" />
-                  <stop offset="1" stopColor="#ffd9a0" />
+                  <stop offset="0" stopColor={RING.g[0]} />
+                  <stop offset=".6" stopColor={RING.g[1]} />
+                  <stop offset="1" stopColor={RING.g[2]} />
                 </linearGradient>
               </defs>
             </svg>
@@ -187,11 +220,14 @@ export function BpHero(props: BpHeroProps) {
           </div>
 
           <div className="bp2-hmain">
-            <p className="bp2-kick">Боевой пропуск · {SEASON[0]}</p>
+            <p className="bp2-kick">
+              Боевой пропуск · {SEASON[0]}
+            </p>
             <h1>{SEASON[1] ?? SEASON[0]}</h1>
             <p className="bp2-sub">
-              Сто уровней, две линии наград — бесплатная и пропуск — и весь XP сайта, который идёт в сезон один в один.
-              Забирай аникойны, титулы и рамки: редкие предметы доступны только в этом сезоне.
+              {WINTER
+                ? "Сто уровней новогодних подарков, две линии наград — бесплатная и пропуск — и весь XP сайта, который идёт в сезон один в один. Зимние аникойны, титулы и рамки — только до конца февраля."
+                : "Сто уровней, две линии наград — бесплатная и пропуск — и весь XP сайта, который идёт в сезон один в один. Забирай аникойны, титулы и рамки: редкие предметы доступны только в этом сезоне."}
             </p>
 
             <div className="bp2-pr">
@@ -210,6 +246,7 @@ export function BpHero(props: BpHeroProps) {
 
             <div className="bp2-tiles">
               <div className="bp2-tile">
+                {WINTER ? <SnowCap seed={2} /> : null}
                 <span><BpIcon name="flag" size={26} /></span>
                 <div>
                   <small>До финала</small>
@@ -217,6 +254,7 @@ export function BpHero(props: BpHeroProps) {
                 </div>
               </div>
               <div className={`bp2-tile${claimables > 0 ? " hot" : ""}`}>
+                {WINTER ? <SnowCap seed={3} /> : null}
                 <span><BpIcon name="gift" /></span>
                 <div>
                   <small>К получению</small>
@@ -226,10 +264,11 @@ export function BpHero(props: BpHeroProps) {
                 </div>
               </div>
               <div className="bp2-tile">
+                {WINTER ? <SnowCap seed={4} /> : null}
                 <span><BpIcon name="hourglass" /></span>
                 <div>
                   <small>{daysLeft === null ? "Сезон" : "До конца сезона"}</small>
-                  <b>{daysLeft === null ? `${totalCards} наград` : `${daysLeft} дн.`}</b>
+                  <b>{daysLeft === null ? `${totalCards} наград` : WINTER && left ? left : `${daysLeft} дн.`}</b>
                 </div>
               </div>
             </div>
@@ -237,6 +276,40 @@ export function BpHero(props: BpHeroProps) {
         </div>
       </div>
     </header>
+  );
+}
+
+/** «34 д. 12 ч. 27 мин.» — остаток сезона */
+function timeLeft(ms: number): string {
+  const m = Math.max(0, Math.floor(ms / 60_000));
+  const d = Math.floor(m / 1440);
+  const h = Math.floor((m % 1440) / 60);
+  return d > 0 ? `${d} д. ${h} ч. ${m % 60} мин.` : `${h} ч. ${m % 60} мин.`;
+}
+
+/* Эксклюзивная карта сезона — финал премиум-ленты карточной игры (уровень 100) */
+const PRIZE_ID = PASS_CARDS.premium[PASS.levels];
+const PRIZE = PRIZE_ID ? cardDef(PRIZE_ID) : undefined;
+
+export function SeasonPrize() {
+  if (!PRIZE_ID || !PRIZE) return null;
+  const rank = RANKS[PRIZE.rank];
+  return (
+    <aside className="bp2-prize" style={{ "--k": rank.color } as React.CSSProperties}>
+      <SnowCap seed={8} />
+      <span className="bp2-prize-t">Эксклюзивная награда сезона</span>
+      <div className="bp2-prize-card">
+        <i className="bp2-prize-glow" aria-hidden />
+        <GameCard cardId={PRIZE_ID} stats={false} live sizes="260px" />
+      </div>
+      <div className="bp2-prize-meta">
+        <b>{PRIZE.name}</b>
+        <small>
+          Карта {rank.short} · {PRIZE.series}
+        </small>
+        <em>100 уровень · лента пропуска</em>
+      </div>
+    </aside>
   );
 }
 
@@ -256,6 +329,7 @@ export function BpOffer({
   if (premium) {
     return (
       <div className="bp2-card bp2-offer on">
+        {WINTER ? <SnowCap seed={5} /> : null}
         <div>
           <span className="bp2-gk">Лента пропуска</span>
           <h2>Пропуск активен</h2>
@@ -275,6 +349,7 @@ export function BpOffer({
   }
   return (
     <div className="bp2-card bp2-offer">
+      {WINTER ? <SnowCap seed={5} /> : null}
       <div>
         <span className="bp2-gk">Вторая лента наград</span>
         <h2>Откройте полный трек сезона</h2>

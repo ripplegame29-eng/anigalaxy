@@ -54,7 +54,7 @@ export default function PassBuyPage() {
   });
 
   return (
-    <div className="bpb-root relative overflow-hidden">
+    <div className={`bpb-root relative overflow-hidden${BATTLEPASS.theme === "winter" ? " bp2-winter" : ""}`}>
       {/* ------------------------------- Герой ------------------------------- */}
       <section className="bpb-hero relative px-4 pb-6 pt-8 sm:pt-10">
         <div className="bpb-bg" aria-hidden />

@@ -1,0 +1,268 @@
+/* ============ Открытие пака (PackOpen) — префикс pko- ============ */
+.pko{position:fixed;inset:0;z-index:2147483000;overflow:clip;color:#fff;user-select:none;-webkit-user-select:none;font-family:inherit;--bc:#3fa3ff;--acc:#4c8dff;--ch:44vh;--cw:min(calc(var(--ch) * .684),calc((92vw - (var(--cols) - 1) * 2.2vw) / var(--cols)));animation:pko-in .45s ease-out}
+@keyframes pko-in{from{opacity:0}}
+
+/* сцена */
+.pko-bg{position:absolute;inset:-4%;background:url(/duel/season-bg.webp) center 40%/cover;filter:blur(7px) brightness(.32) saturate(1.25);transform:scale(1.04)}
+.pko-bg::after{content:"";position:absolute;inset:0;background:radial-gradient(60% 55% at 50% 46%,rgba(40,90,220,.28),transparent 70%),radial-gradient(120% 90% at 50% 50%,transparent 45%,rgba(3,6,18,.92)),linear-gradient(rgba(3,6,18,.6),transparent 22%,transparent 70%,rgba(3,6,18,.85))}
+.pko-beam{position:absolute;left:50%;top:-10%;width:min(70vw,900px);height:110%;transform:translateX(-50%);background:linear-gradient(rgba(120,170,255,.22),rgba(80,140,255,.06) 60%,transparent);clip-path:polygon(40% 0,60% 0,100% 100%,0 100%);mix-blend-mode:screen;filter:blur(18px);opacity:.8;transition:background .4s}
+.pko.s-burst .pko-beam,.pko.s-flip .pko-beam{background:linear-gradient(color-mix(in srgb,var(--bc) 40%,transparent),rgba(80,140,255,.05) 60%,transparent)}
+.pko-snow i{position:absolute;top:-4%;width:var(--s);height:var(--s);border-radius:50%;background:#dbe8ff;box-shadow:0 0 6px #9cc2ff;opacity:.7;animation:pko-snow linear infinite}
+@keyframes pko-snow{to{transform:translate3d(6vw,108vh,0)}}
+.pko-circle{position:absolute;left:50%;bottom:-2vh;width:min(86vmin,900px);height:min(86vmin,900px);transform:translateX(-50%) perspective(900px) rotateX(74deg);fill:none;stroke:rgba(120,175,255,.55);stroke-width:1.4;filter:drop-shadow(0 0 6px rgba(90,150,255,.9));animation:pko-spin 40s linear infinite;pointer-events:none}
+.pko.s-burst .pko-circle{stroke:var(--bc);filter:drop-shadow(0 0 12px var(--bc));animation:pko-spin 40s linear infinite,pko-circle-pop .9s ease-out}
+@keyframes pko-spin{to{transform:translateX(-50%) perspective(900px) rotateX(74deg) rotateZ(360deg)}}
+@keyframes pko-circle-pop{30%{stroke-width:4;opacity:1}}
+
+/* шапка */
+.pko-top{position:absolute;left:0;right:0;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:22px 32px}
+.pko-ttl{display:flex;flex-direction:column;gap:3px}
+.pko-ttl b{font-size:20px;font-weight:900;letter-spacing:-.01em}
+.pko-ttl small{font-size:12px;color:rgba(255,255,255,.55);font-weight:600}
+.pko-coll{display:flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:12px;background:rgba(12,20,44,.7);border:1px solid rgba(120,170,255,.22);backdrop-filter:blur(10px);font-size:13px;color:rgba(255,255,255,.7);font-variant-numeric:tabular-nums;transition:transform .2s,box-shadow .2s}
+.pko-coll svg{color:#7fb2ff}
+.pko-coll b{color:#fff;font-size:15px}
+.pko.s-fly .pko-coll{animation:pko-coll-hit .25s ease-out 4 .45s}
+@keyframes pko-coll-hit{50%{transform:scale(1.12);box-shadow:0 0 24px rgba(90,160,255,.8)}}
+
+/* ---------- пак ---------- */
+.pko-packwrap{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);z-index:3;height:min(64vh,620px);aspect-ratio:1114/2000;perspective:1400px}
+.pko-pack{position:relative;width:100%;height:100%;transform-style:preserve-3d;transform:rotateY(calc(var(--tx,0) * 12deg)) rotateX(calc(var(--ty,0) * -8deg));transition:transform .25s ease-out;cursor:grab;touch-action:none}
+.pko-pack img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.pko-pack-body,.pko-pack-cap{position:absolute;inset:0;filter:drop-shadow(0 30px 50px rgba(0,0,0,.65)) drop-shadow(0 0 30px rgba(70,130,255,.35))}
+.pko-pack-body{clip-path:inset(9% 0 0 0)}
+.pko-pack-cap{clip-path:inset(0 0 91% 0)}
+.pko-foil{position:absolute;inset:0;background:linear-gradient(115deg,transparent 38%,rgba(255,255,255,.55) 48%,rgba(150,200,255,.35) 52%,transparent 62%) calc(50% - var(--tx,0) * 60%) 0/260% 100% no-repeat;mix-blend-mode:overlay;-webkit-mask:url(/cards/pack.webp?v=7) center/100% 100%;mask:url(/cards/pack.webp?v=7) center/100% 100%;animation:pko-foil 3.6s ease-in-out infinite}
+@keyframes pko-foil{50%{background-position:calc(10% - var(--tx,0) * 60%) 0}}
+.pko-shadow{position:absolute;left:50%;bottom:-9%;width:110%;height:9%;transform:translateX(-50%);border-radius:50%;background:radial-gradient(closest-side,rgba(70,130,255,.55),transparent);filter:blur(8px);animation:pko-shadow 3.2s ease-in-out infinite}
+@keyframes pko-shadow{50%{transform:translateX(-50%) scale(.82);opacity:.6}}
+.pko-mult{position:absolute;right:-6%;top:12%;font-style:normal;font-weight:900;font-size:26px;padding:6px 14px;border-radius:12px;background:linear-gradient(135deg,#3d7bff,#7a4dff);box-shadow:0 8px 24px rgba(60,110,255,.55);transform:translateZ(40px) rotate(8deg)}
+
+/* падение с вращением и приземление */
+.pko.s-drop .pko-pack{animation:pko-drop 1.1s cubic-bezier(.25,.8,.35,1.05) both}
+@keyframes pko-drop{0%{translate:0 -120vh;rotate:y 900deg;scale:.75}70%{translate:0 2%;rotate:y 0deg;scale:1.03}85%{translate:0 -1.5%}100%{translate:0 0;scale:1}}
+.pko.s-drop .pko-shadow{animation:pko-shadow-in 1.1s ease-out both}
+@keyframes pko-shadow-in{0%,40%{opacity:0;transform:translateX(-50%) scale(.3)}}
+.pko.s-pack .pko-pack{animation:pko-bob 3.2s ease-in-out infinite}
+@keyframes pko-bob{50%{translate:0 -1.6%}}
+/* предвкушение: в паке легендарная или выше — пак светится и дрожит */
+.pko.s-pack.best3 .pko-pack-body,.pko.s-pack.best4 .pko-pack-body{filter:drop-shadow(0 30px 50px rgba(0,0,0,.65)) drop-shadow(0 0 26px var(--bc)) drop-shadow(0 0 60px var(--bc));animation:pko-tremble .22s linear infinite}
+.pko.s-pack.best4 .pko-pack-body{filter:drop-shadow(0 0 26px var(--bc)) drop-shadow(0 0 70px #ffd36b)}
+@keyframes pko-tremble{25%{translate:-1.5px .5px}75%{translate:1.5px -.5px}}
+
+/* линия отрыва */
+.pko-tear{position:absolute;left:3%;right:3%;top:9%;height:0;transform:translateZ(2px)}
+.pko-tear-line{position:absolute;left:0;right:0;top:-2px;height:3px;background:repeating-linear-gradient(90deg,#fff 0 12px,transparent 12px 20px);filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 8px #6fb0ff);animation:pko-tear-p 1.6s ease-in-out infinite}
+@keyframes pko-tear-p{50%{opacity:.55}}
+.pko-tear::before,.pko-tear::after{content:"";position:absolute;top:-9px;width:0;height:0;border:9px solid transparent}
+.pko-tear::before{left:-12px;border-left-color:#fff;filter:drop-shadow(0 0 6px #6fb0ff)}
+.pko-tear::after{right:-12px;border-right-color:#fff;filter:drop-shadow(0 0 6px #6fb0ff)}
+.pko-tear-cut{position:absolute;left:0;top:-3px;height:6px;width:calc(var(--cut,0) * 100%);border-radius:3px;background:linear-gradient(90deg,#fff,#bfe0ff);box-shadow:0 0 14px #fff,0 0 30px var(--acc);transition:width .08s}
+.pko-tear-dot{position:absolute;top:-7px;left:0;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px rgba(120,180,255,.35),0 0 20px #8fc0ff;animation:pko-dot 1.8s ease-in-out infinite}
+.pko-pack.cutting .pko-tear-dot{animation:none;left:calc(var(--cut) * 100% - 7px)}
+@keyframes pko-dot{0%{left:0;opacity:0}15%{opacity:1}85%{opacity:1}100%{left:calc(100% - 14px);opacity:0}}
+.pko:not(.s-pack) .pko-tear{display:none}
+
+/* надрыв: крышка улетает, тело уходит вниз и тает */
+.pko.s-burst .pko-pack{animation:none;transform:none}
+.pko.s-burst .pko-pack-cap{animation:pko-cap .8s cubic-bezier(.3,.6,.4,1) forwards}
+.pko.s-burst .pko-pack-body{animation:pko-body .9s cubic-bezier(.5,0,.75,0) forwards}
+.pko.s-burst .pko-shadow{animation:pko-fade .5s forwards}
+@keyframes pko-cap{to{translate:40% -70vh;rotate:z 38deg;opacity:0}}
+@keyframes pko-body{0%{translate:0 0}20%{translate:0 -2%;scale:1.04;filter:brightness(2.2) drop-shadow(0 0 40px var(--bc))}100%{translate:0 60vh;rotate:z -6deg;opacity:0}}
+@keyframes pko-fade{to{opacity:0}}
+
+/* ---------- взрыв ---------- */
+.pko-burst{position:absolute;inset:0;z-index:4;pointer-events:none}
+.pko-lines{position:absolute;inset:-30%;background:repeating-conic-gradient(from 0deg at 50% 46%,rgba(255,255,255,.0) 0deg 4deg,rgba(220,235,255,.85) 4deg 4.6deg,rgba(255,255,255,0) 4.6deg 9deg);-webkit-mask:radial-gradient(circle at 50% 46%,transparent 18%,#000 40%);mask:radial-gradient(circle at 50% 46%,transparent 18%,#000 40%);animation:pko-lines 1.15s ease-out forwards;mix-blend-mode:screen}
+.pko.best2 .pko-lines,.pko.best3 .pko-lines,.pko.best4 .pko-lines{background:repeating-conic-gradient(from 0deg at 50% 46%,transparent 0deg 4deg,color-mix(in srgb,var(--bc) 70%,#fff) 4deg 4.6deg,transparent 4.6deg 9deg)}
+@keyframes pko-lines{0%{opacity:0;transform:rotate(0) scale(.9)}12%{opacity:1}100%{opacity:0;transform:rotate(6deg) scale(1.15)}}
+.pko-ring{position:absolute;left:50%;top:46%;width:30vmin;height:30vmin;margin:-15vmin 0 0 -15vmin;border-radius:50%;border:3px solid color-mix(in srgb,var(--bc) 60%,#fff);box-shadow:0 0 30px var(--bc),inset 0 0 30px var(--bc);animation:pko-ring .9s cubic-bezier(.1,.7,.3,1) forwards;opacity:0}
+.pko-ring.b{animation-delay:.12s;border-width:2px}
+.pko-ring.c{animation-delay:.24s;border-width:1px}
+@keyframes pko-ring{0%{transform:scale(.2);opacity:1}100%{transform:scale(4.2);opacity:0}}
+.pko-sfx{position:absolute;left:50%;top:40%;font-size:min(13vmin,140px);font-weight:900;font-style:italic;line-height:1;letter-spacing:-.04em;color:#fff;-webkit-text-stroke:min(1.4vmin,14px) #0b1638;paint-order:stroke fill;text-shadow:0 0 30px var(--bc),0 0 70px var(--bc);animation:pko-sfx 1.15s cubic-bezier(.2,1.6,.4,1) forwards;white-space:nowrap}
+@keyframes pko-sfx{0%{transform:translate(-50%,-50%) scale(2.6) rotate(-14deg);opacity:0}18%{transform:translate(-50%,-50%) scale(1) rotate(-8deg);opacity:1}70%{transform:translate(-50%,-50%) scale(1.06) rotate(-8deg);opacity:1}100%{transform:translate(-50%,-62%) scale(1.1) rotate(-8deg);opacity:0}}
+.pko-shard{position:absolute;left:50%;top:46%;width:calc(10px * var(--z));height:calc(22px * var(--z));background:linear-gradient(#fff,color-mix(in srgb,var(--bc) 70%,#9cc6ff));clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);filter:drop-shadow(0 0 6px var(--bc));animation:pko-shard 1.1s cubic-bezier(.1,.8,.3,1) forwards}
+@keyframes pko-shard{0%{transform:rotate(var(--a)) translateY(0) scale(.4);opacity:1}100%{transform:rotate(var(--a)) translateY(calc(var(--r) * -1)) scale(1) rotate(180deg);opacity:0}}
+.pko.s-burst{animation:pko-shake .45s linear}
+@keyframes pko-shake{10%{translate:-7px 4px}25%{translate:6px -5px}40%{translate:-5px -3px}55%{translate:4px 4px}70%{translate:-2px 2px}85%{translate:1px -1px}}
+
+/* вспышка экрана */
+.pko-flash{position:absolute;inset:0;z-index:6;pointer-events:none;background:radial-gradient(circle at 50% 46%,#fff,color-mix(in srgb,var(--fc) 70%,transparent) 30%,transparent 75%);mix-blend-mode:screen;animation:pko-flash .7s ease-out forwards}
+.pko-flash.big{animation-duration:1.2s;background:radial-gradient(circle at 50% 46%,#fff 5%,var(--fc) 40%,color-mix(in srgb,var(--fc) 40%,transparent))}
+@keyframes pko-flash{0%{opacity:0}10%{opacity:1}100%{opacity:0}}
+
+/* ---------- карты ---------- */
+.pko-stage{position:absolute;left:0;right:0;top:15vh;bottom:20vh;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5.5vh}
+.pko.many .pko-stage{gap:7vh;top:10vh}
+.pko-row{display:flex;justify-content:center;align-items:flex-start;gap:2.2vw}
+.pko-c{position:relative;width:var(--cw);aspect-ratio:1000/1462;transform:translateY(var(--lift)) rotate(var(--rot));animation:pko-out .85s cubic-bezier(.2,.9,.25,1.12) backwards;animation-delay:calc(var(--i) * 70ms + .38s)}
+.pko.s-flip .pko-c,.pko.s-pick .pko-c,.pko.s-done .pko-c{animation-delay:calc(var(--i) * 70ms)}
+@keyframes pko-out{0%{transform:translate(var(--fx,0),var(--fy,0)) scale(.25) rotate(calc(var(--i) * 40deg - 90deg));opacity:0}25%{opacity:1}}
+.pko-c-in{position:relative;width:100%;height:100%;perspective:1300px;cursor:pointer;transition:transform .3s cubic-bezier(.3,1.4,.5,1)}
+.pko.s-flip .pko-c:not(.up) .pko-c-in:hover{transform:translateY(-14px) scale(1.04)}
+.pko-c-flip{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .7s cubic-bezier(.35,1.35,.5,1)}
+.pko-c-in{--rx:0deg;--ry:0deg}
+.pko-c-flip{transform:rotateY(var(--rx)) rotateX(var(--ry))}
+.pko-c.up .pko-c-flip{transform:rotateY(calc(180deg + var(--rx))) rotateX(calc(var(--ry) * -1));animation:pko-lift .7s ease-out}
+.pko-c-in:hover .pko-c-flip{transition:transform .12s ease-out}
+@keyframes pko-lift{40%{translate:0 -8%;scale:1.14}}
+.pko-back,.pko-front{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:4.5%}
+.pko-back{overflow:hidden;background:#071026;box-shadow:0 24px 40px -10px rgba(0,0,0,.7),0 0 0 1px rgba(140,190,255,.15)}
+.pko-back img{position:absolute;pointer-events:none}
+.pko-back .w,.pko-back .f{inset:0;width:100%;height:100%;object-fit:fill}
+.pko-back .e{left:18%;top:29%;width:64%;height:42%;object-fit:contain;filter:drop-shadow(0 6px 10px rgba(0,0,0,.5))}
+.pko-back-glow{position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.25) 48%,transparent 60%) 120% 0/250% 100% no-repeat;animation:pko-backglint 3.4s ease-in-out infinite;animation-delay:calc(var(--i) * .25s)}
+@keyframes pko-backglint{60%,100%{background-position:-60% 0}}
+.pko-front{transform:rotateY(180deg)}
+.pko-front>.gc{width:100%!important;max-width:none!important;margin:0!important}
+.pko-front-shine{position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.75) 50%,transparent 70%) 150% 0/250% 100% no-repeat;mix-blend-mode:overlay;opacity:0}
+.pko-c.up .pko-front-shine{animation:pko-shine 1s ease-out .45s}
+@keyframes pko-shine{0%{opacity:1}100%{background-position:-50% 0;opacity:1}}
+
+/* RGB-сдвиг в момент переворота */
+.pko-c.up .pko-c-in{animation:pko-chroma .55s steps(6) both,pko-float 4.2s ease-in-out .8s infinite;animation-delay:0s,calc(.8s + var(--i) * .3s)}
+@keyframes pko-float{50%{translate:0 -10px}}
+@keyframes pko-chroma{0%,100%{filter:none}20%{filter:drop-shadow(-6px 0 0 rgba(255,40,120,.75)) drop-shadow(6px 0 0 rgba(40,220,255,.75))}45%{filter:drop-shadow(5px 2px 0 rgba(255,40,120,.6)) drop-shadow(-5px -2px 0 rgba(40,220,255,.6))}70%{filter:drop-shadow(-2px 0 0 rgba(255,40,120,.4)) drop-shadow(2px 0 0 rgba(40,220,255,.4))}}
+
+/* подсказка редкости на рубашке */
+.pko-c.r2:not(.up) .pko-back,.pko-c.r3:not(.up) .pko-back,.pko-c.r4:not(.up) .pko-back{box-shadow:0 24px 40px -10px rgba(0,0,0,.7),0 0 0 2px var(--rc),0 0 26px var(--rc),0 0 60px color-mix(in srgb,var(--rc) 50%,transparent);animation:pko-hint 1.4s ease-in-out infinite}
+@keyframes pko-hint{50%{box-shadow:0 24px 40px -10px rgba(0,0,0,.7),0 0 0 2px var(--rc),0 0 40px var(--rc),0 0 90px var(--rc)}}
+.pko.s-flip .pko-c.r3:not(.up) .pko-c-in,.pko.s-flip .pko-c.r4:not(.up) .pko-c-in{animation:pko-tremble .26s linear infinite}
+.pko-aura{position:absolute;inset:-6% -6% 0;pointer-events:none;z-index:2}
+.pko-aura i{position:absolute;bottom:4%;width:5px;height:5px;border-radius:50%;background:var(--rc);box-shadow:0 0 10px var(--rc),0 0 3px #fff;animation:pko-rise 2.2s ease-in infinite;opacity:0}
+.pko-c.up .pko-aura i{animation-duration:1.6s}
+@keyframes pko-rise{0%{transform:translateY(0) scale(.6);opacity:0}20%{opacity:1}100%{transform:translateY(-110%) scale(1.2);opacity:0}}
+.pko-rays{position:absolute;left:50%;top:50%;width:220%;aspect-ratio:1;translate:-50% -50%;z-index:-1;pointer-events:none;background:repeating-conic-gradient(from 0deg,color-mix(in srgb,var(--rc) 55%,transparent) 0deg 6deg,transparent 6deg 18deg);-webkit-mask:radial-gradient(closest-side,#000 15%,transparent 70%);mask:radial-gradient(closest-side,#000 15%,transparent 70%);animation:pko-rays 14s linear infinite,pko-rays-in .8s ease-out;opacity:.75}
+.pko-c.r2 .pko-rays{opacity:.4}
+.pko-c.r4 .pko-rays{background:repeating-conic-gradient(from 0deg,#ff4d6d99 0deg 5deg,transparent 5deg 12deg,#ffd36b88 12deg 17deg,transparent 17deg 24deg)}
+@keyframes pko-rays{to{rotate:360deg}}
+@keyframes pko-rays-in{from{scale:.2;opacity:0}}
+
+/* подпись */
+.pko-cap{position:absolute;left:-20%;right:-20%;top:calc(100% + 12px);display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;min-height:40px}
+.pko-cap b{font-size:clamp(12px,1.1vw,16px);font-weight:800;line-height:1.15;animation:pko-cap-in .4s .35s backwards;text-shadow:0 2px 8px #000}
+.pko-cap em{display:inline-flex;align-items:center;gap:6px;font-style:normal;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--rc);animation:pko-cap-in .4s .45s backwards}
+.pko-cap em i{font-style:normal;display:grid;place-items:center;min-width:22px;height:18px;padding:0 4px;border-radius:5px;background:color-mix(in srgb,var(--rc) 22%,transparent);border:1px solid color-mix(in srgb,var(--rc) 60%,transparent);color:#fff;letter-spacing:0}
+@keyframes pko-cap-in{from{opacity:0;transform:translateY(6px)}}
+.pko-new{position:absolute;top:-11px;right:-10px;z-index:4;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:800;text-decoration:none;background:linear-gradient(135deg,#3d7bff,#7a4dff);box-shadow:0 4px 14px rgba(70,110,255,.6);animation:pko-new .5s cubic-bezier(.2,1.6,.4,1) .55s backwards}
+@keyframes pko-new{from{transform:scale(0) rotate(-20deg)}}
+.pko.many .pko-cap b{font-size:11px}
+.pko.many .pko-cap em{font-size:9px}
+
+/* выбор 1 из 3 */
+.pko.s-pick .pko-c-in{cursor:pointer}
+.pko.s-pick .pko-c:hover .pko-c-in{transform:translateY(-18px) scale(1.05)}
+.pko.s-pick .pko-c:hover .pko-front{box-shadow:0 0 0 2px #fff,0 0 30px var(--rc),0 0 70px var(--rc)}
+.pko.s-pick .pko-row:hover .pko-c:not(:hover){filter:brightness(.6) saturate(.7)}
+.pko-c.chosen{z-index:2;animation:pko-chosen .9s cubic-bezier(.2,1.3,.4,1) forwards}
+@keyframes pko-chosen{to{transform:translate(var(--cx,0px),-1vh) scale(1.14)}}
+.pko-c.lost{animation:pko-lost 1.1s ease-in forwards;pointer-events:none}
+@keyframes pko-lost{0%{filter:none}35%{filter:grayscale(1) brightness(1.4)}100%{filter:grayscale(1) blur(6px) brightness(2);opacity:0;transform:translateY(-6vh) scale(.85)}}
+.pko-dust{position:absolute;left:50%;top:40%;translate:-50% 0;font-size:13px;font-weight:800;color:#c8d6f5;white-space:nowrap;animation:pko-dust 1.1s ease-out forwards}
+@keyframes pko-dust{0%{opacity:0}30%{opacity:1}100%{opacity:0;transform:translateY(-40px)}}
+
+/* в коллекцию */
+.pko-c.chosen{--cy:-1vh;--sc:1.14}
+.pko.s-fly .pko-c:not(.lost){animation:pko-fly .75s cubic-bezier(.55,0,.6,1) forwards;animation-delay:var(--d,0ms)}
+@keyframes pko-fly{0%{transform:translate(var(--cx,0px),var(--cy,0px)) translateY(var(--lift)) rotate(var(--rot)) scale(var(--sc,1))}25%{transform:translate(var(--cx,0px),calc(var(--cy,0px) - 4vh)) scale(calc(var(--sc,1) * 1.04))}100%{transform:translate(calc(var(--cx,0px) + var(--tx)),calc(var(--cy,0px) + var(--ty))) scale(.08) rotate(25deg);opacity:.2}}
+.pko.s-fly .pko-cap{opacity:0;transition:opacity .2s}
+.pko.s-fly .pko-hint,.pko.s-fly .pko-btn{opacity:0}
+
+/* низ */
+.pko-foot{position:absolute;left:0;right:0;bottom:5vh;z-index:5;display:flex;flex-direction:column;align-items:center;gap:14px}
+.pko-hint{margin:0;font-size:14px;font-weight:600;color:rgba(225,235,255,.8);text-shadow:0 2px 10px #000;animation:pko-hint-t 2.4s ease-in-out infinite}
+@keyframes pko-hint-t{50%{opacity:.55}}
+.pko-btn{height:48px;padding:0 30px;border:0;border-radius:14px;background:linear-gradient(135deg,#3d7bff,#5c5cff);color:#fff;font:inherit;font-size:15px;font-weight:800;cursor:pointer;box-shadow:0 10px 30px rgba(60,110,255,.5),inset 0 1px 0 rgba(255,255,255,.3);transition:transform .15s,box-shadow .15s;animation:pko-cap-in .35s backwards}
+.pko-btn:hover{transform:translateY(-2px);box-shadow:0 14px 36px rgba(60,110,255,.7),inset 0 1px 0 rgba(255,255,255,.3)}
+.pko-btn.ghost{background:rgba(20,32,70,.72);border:1px solid rgba(130,175,255,.3);box-shadow:none;backdrop-filter:blur(8px);height:42px;font-size:14px}
+
+@media (max-width:760px){
+  .pko{--ch:24vh;--cw:min(27vw,114px)}
+  .pko-top{padding:14px 16px}
+  .pko-ttl b{font-size:16px}
+  .pko-packwrap{height:min(52vh,420px)}
+  .pko-stage{top:11vh;bottom:14vh;gap:28px;overflow-y:auto;justify-content:center;padding:8px 8px 24px}
+  .pko-row{flex-wrap:wrap!important;gap:34px 10px!important;justify-content:center}
+  .pko-c{transform:none!important}
+  .pko-cap{left:-8%;right:-8%;top:calc(100% + 4px);min-height:28px;gap:2px}
+  .pko-cap b{font-size:10.5px}
+  .pko-cap em{font-size:9px}
+  .pko-pickh{top:7.5vh;padding:0 12px}
+  .pko-pickh b{font-size:20px}
+  .pko-pickh small{font-size:12px}
+  .pko-foot{bottom:calc(2.5vh + env(safe-area-inset-bottom,0px));padding:0 14px}
+  .pko-hint{font-size:12.5px;text-align:center}
+}
+@media (prefers-reduced-motion:reduce){
+  .pko *{animation-duration:.01ms!important;animation-iteration-count:1!important}
+}
+
+/* заголовок выбора */
+.pko-pickh{position:absolute;left:0;right:0;top:8.5vh;z-index:5;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;animation:pko-cap-in .45s cubic-bezier(.2,1.4,.4,1)}
+.pko-pickh b{font-size:clamp(24px,2.4vw,40px);font-weight:900;letter-spacing:-.02em;background:linear-gradient(180deg,#fff,#a9c9ff);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 18px rgba(60,120,255,.6))}
+.pko-pickh small{font-size:14px;font-weight:600;color:rgba(220,232,255,.7)}
+.pko.s-fly .pko-pickh{opacity:0;transition:opacity .25s}
+
+/* ====== доп. эффекты ====== */
+/* северное сияние на фоне */
+.pko-aurora{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;opacity:.55}
+.pko-aurora i{position:absolute;width:70vw;height:38vh;border-radius:50%;filter:blur(60px);background:radial-gradient(closest-side,rgba(70,140,255,.55),transparent);animation:pko-aur 16s ease-in-out infinite alternate}
+.pko-aurora i:nth-child(1){left:-12vw;top:4vh}
+.pko-aurora i:nth-child(2){right:-14vw;top:12vh;background:radial-gradient(closest-side,rgba(130,90,255,.45),transparent);animation-duration:21s;animation-delay:-6s}
+.pko-aurora i:nth-child(3){left:20vw;bottom:-6vh;background:radial-gradient(closest-side,rgba(60,200,255,.3),transparent);animation-duration:25s}
+@keyframes pko-aur{50%{transform:translate(8vw,-4vh) scale(1.15)}100%{transform:translate(-6vw,3vh) scale(.9)}}
+
+/* приземление пака */
+.pko-land{position:absolute;left:50%;bottom:-6%;width:160%;aspect-ratio:3/1;translate:-50% 0;border-radius:50%;border:2px solid rgba(150,200,255,.8);box-shadow:0 0 30px rgba(90,160,255,.8),inset 0 0 30px rgba(90,160,255,.6);animation:pko-land .9s ease-out forwards;pointer-events:none}
+@keyframes pko-land{0%{transform:scale(.3);opacity:1}100%{transform:scale(2.2);opacity:0}}
+
+/* искры по орбите вокруг пака */
+.pko-orbit{position:absolute;left:50%;top:52%;width:0;height:0;pointer-events:none;transform:rotateX(70deg);transform-style:preserve-3d;--R:calc(min(64vh,620px) * .5)}
+.pko-orbit i{position:absolute;left:0;top:0;width:calc(7px * var(--os));height:calc(7px * var(--os));margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 8px #fff,0 0 18px #7fb4ff;animation:pko-orb 7s linear infinite;animation-delay:var(--od)}
+@keyframes pko-orb{from{transform:rotate(var(--o)) translateX(var(--R)) rotate(calc(var(--o) * -1)) rotateX(-70deg)}to{transform:rotate(calc(var(--o) + 360deg)) translateX(var(--R)) rotate(calc(var(--o) * -1 - 360deg)) rotateX(-70deg)}}
+.pko.best3 .pko-orbit i,.pko.best4 .pko-orbit i{background:color-mix(in srgb,var(--bc) 50%,#fff);box-shadow:0 0 10px var(--bc),0 0 22px var(--bc)}
+
+/* искры на кончике надрыва */
+.pko-tear-sparks{position:absolute;top:0;width:0;height:0}
+.pko-tear-sparks i{position:absolute;width:3px;height:10px;border-radius:2px;background:#fff;box-shadow:0 0 6px #9fd0ff;animation:pko-tspark .45s ease-out infinite}
+@keyframes pko-tspark{0%{transform:rotate(var(--a)) translateY(0);opacity:1}100%{transform:rotate(var(--a)) translateY(-26px);opacity:0}}
+
+/* световой столб при взрыве */
+.pko-pillar{position:absolute;left:50%;top:-10%;bottom:0;width:22vmin;translate:-50% 0;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--bc) 50%,#fff) 45%,#fff 50%,color-mix(in srgb,var(--bc) 50%,#fff) 55%,transparent);filter:blur(10px);mix-blend-mode:screen;animation:pko-pillar 1.1s ease-out forwards}
+@keyframes pko-pillar{0%{transform:scaleX(0);opacity:0}15%{transform:scaleX(1.4);opacity:1}100%{transform:scaleX(.2);opacity:0}}
+
+/* всплеск при перевороте каждой карты */
+.pko-pop{position:absolute;left:50%;top:50%;width:0;height:0;z-index:3;pointer-events:none}
+.pko-pop i{position:absolute;left:0;top:0;width:6px;height:6px;margin:-3px;border-radius:50%;background:color-mix(in srgb,var(--rc) 60%,#fff);box-shadow:0 0 8px var(--rc),0 0 2px #fff;animation:pko-pop .8s cubic-bezier(.1,.7,.3,1) .25s both}
+@keyframes pko-pop{0%{transform:rotate(var(--a)) translateY(0) scale(1.4);opacity:0}10%{opacity:1}100%{transform:rotate(var(--a)) translateY(calc(var(--cw) * -1 * var(--d))) scale(.2);opacity:0}}
+.pko-pop .ring{width:var(--cw);height:var(--cw);margin:calc(var(--cw) / -2);background:none;border:2px solid var(--rc);box-shadow:0 0 20px var(--rc),inset 0 0 20px var(--rc);animation:pko-pring .7s ease-out .25s both}
+@keyframes pko-pring{0%{transform:scale(.2);opacity:1}100%{transform:scale(1.9);opacity:0}}
+
+/* блик за курсором на открытой карте */
+.pko-glare{position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(circle at var(--gx,50%) var(--gy,30%),rgba(255,255,255,.35),transparent 45%);mix-blend-mode:overlay;opacity:0;transition:opacity .25s}
+.pko-c-in:hover .pko-glare{opacity:1}
+.pko-c.r3.up .pko-front,.pko-c.r4.up .pko-front{box-shadow:0 0 0 2px var(--rc),0 0 34px var(--rc),0 0 80px color-mix(in srgb,var(--rc) 50%,transparent)}
+.pko-c.r2.up .pko-front{box-shadow:0 0 24px color-mix(in srgb,var(--rc) 70%,transparent)}
+.pko-c.r4.up .pko-front::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(125deg,#ff4d6d55,#ffd36b55,#5dffb155,#4cc3ff55,#b46bff55,#ff4d6d55) 0 0/300% 300%;mix-blend-mode:color-dodge;animation:pko-holo 4s linear infinite;pointer-events:none}
+@keyframes pko-holo{to{background-position:300% 300%}}
+
+/* баннер редкости: эпическая и выше */
+.pko-banner{position:absolute;left:0;right:0;top:50%;z-index:7;height:16vh;translate:0 -50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;pointer-events:none;animation:pko-banner 1.9s cubic-bezier(.2,.8,.2,1) forwards}
+.pko-banner>i{position:absolute;inset:0;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--rc) 40%,rgba(5,10,30,.85)) 20%,color-mix(in srgb,var(--rc) 40%,rgba(5,10,30,.85)) 80%,transparent);border-top:1px solid color-mix(in srgb,var(--rc) 70%,#fff);border-bottom:1px solid color-mix(in srgb,var(--rc) 70%,#fff);box-shadow:0 0 40px color-mix(in srgb,var(--rc) 50%,transparent);animation:pko-bstripe 1.9s cubic-bezier(.2,.8,.2,1) forwards}
+.pko-banner b{position:relative;font-size:clamp(34px,5vw,84px);font-weight:900;font-style:italic;letter-spacing:.06em;text-transform:uppercase;line-height:1;color:#fff;text-shadow:0 0 20px var(--rc),0 0 50px var(--rc);animation:pko-btext 1.9s cubic-bezier(.2,.8,.2,1) forwards}
+.pko-banner small{position:relative;font-size:clamp(14px,1.3vw,20px);font-weight:700;color:rgba(255,255,255,.85);letter-spacing:.04em;animation:pko-btext 1.9s cubic-bezier(.2,.8,.2,1) .06s both}
+.pko-banner.r2{height:11vh}
+.pko-banner.r2 b{font-size:clamp(26px,3.4vw,56px)}
+@keyframes pko-banner{0%,90%{opacity:1}100%{opacity:0}}
+@keyframes pko-bstripe{0%{transform:scaleY(0)}12%{transform:scaleY(1)}82%{transform:scaleY(1);opacity:1}100%{transform:scaleY(0);opacity:0}}
+@keyframes pko-btext{0%{transform:translateX(-60vw) skewX(-20deg);opacity:0}16%{transform:translateX(0) skewX(-8deg);opacity:1}78%{transform:translateX(3vw) skewX(-8deg);opacity:1}100%{transform:translateX(60vw) skewX(-20deg);opacity:0}}
+
+/* «+N» у счётчика коллекции */
+.pko-coll{position:relative}
+.pko-plus{position:absolute;right:10px;top:100%;font-style:normal;font-weight:900;font-size:18px;color:#8fd0ff;text-shadow:0 0 12px #4c8dff;animation:pko-plus 1.2s ease-out .45s both}
+@keyframes pko-plus{0%{transform:translateY(6px);opacity:0}30%{opacity:1}100%{transform:translateY(-34px);opacity:0}}
+
+/* след при полёте в коллекцию */
+.pko.s-fly .pko-c:not(.lost) .pko-front{box-shadow:0 0 30px rgba(120,180,255,.9)}

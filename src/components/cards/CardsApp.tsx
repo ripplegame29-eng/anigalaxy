@@ -26,6 +26,7 @@ import "../../app/cards-mobile.css";
 import { AuctionTab } from "./AuctionTab";
 import { BattleTab } from "./BattleTab";
 import { CardsBackdrop } from "./CardsBackdrop";
+import { CardsHub } from "./CardsHub";
 import { CollectionTab } from "./CollectionTab";
 import { ForgeTab } from "./ForgeTab";
 import { PacksTab } from "./PacksTab";
@@ -49,7 +50,7 @@ const TABS: readonly (readonly [string, string, IcoName])[] = [
   ["season", "Сезон", "crown"],
   ["tiers", "Тир-лист", "grid"],
 ] as const;
-type TabId = "packs" | "forge" | "sharpen" | "battle" | "auction" | "trade" | "collection" | "progress" | "season" | "tiers";
+export type TabId = "packs" | "forge" | "sharpen" | "battle" | "auction" | "trade" | "collection" | "progress" | "season" | "tiers";
 
 const NOTIFY_KEY = "animehub:cards:notify";
 const canNotify = (): boolean => {
@@ -103,10 +104,10 @@ function Intro({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function CardsApp() {
+export function CardsApp({ initialTab, embedded = false }: { initialTab?: TabId; embedded?: boolean } = {}) {
   const account = useAccount();
   const { state: s, error, loading } = useCards();
-  const [tab, setTab] = useState<TabId>("packs");
+  const [tab, setTab] = useState<TabId>(initialTab ?? "packs");
   const tries = useRef(0);
   const [notify, setNotify] = useState(false);
   useGameNotices(s, notify);
@@ -130,13 +131,14 @@ export function CardsApp() {
   }, [account]);
 
   useEffect(() => {
+    if (initialTab) return;
     try {
       const saved = window.location.hash.slice(1);
       if (TABS.some(([id]) => id === saved)) window.setTimeout(() => setTab(saved as TabId), 0);
     } catch {
       /* ignore */
     }
-  }, []);
+  }, [initialTab]);
 
   /* арт подтягивается сервером в фоне — обновляем, пока он не докачался */
   const artCount = s?.art.length ?? 0;
@@ -204,17 +206,32 @@ export function CardsApp() {
   return (
     <div className="cg cg2" data-tab={tab}>
       <CardsBackdrop />
-      <div className="cg-nav" role="tablist" aria-label="Разделы карточек">
-        {TABS.map(([id, label], i) => (
-          <button key={id} type="button" role="tab" id={`cg-tab-${id}`} aria-selected={tab === id} tabIndex={tab === id ? 0 : -1} className="cg-tab" onClick={() => pick(id as TabId)} onKeyDown={(e) => onTabKey(e, i)}>
-            <TabIco id={id} size={22} />
-            {label}
-            {badges[id] ? <span className="cg-badge" aria-label={`Новых: ${badges[id]}`}>{badges[id]}</span> : null}
-          </button>
-        ))}
-      </div>
+      {embedded ? null : <CardsHub
+        s={s}
+        onTab={(t) => {
+          pick(t);
+          document.getElementById(`cg-tab-${t}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }}
+      />}
+      {/* Разделы (кузница, бои, аукцион…) теперь живут в игре; на странице карточек — только паки.
+          Вкладки остаются для встраивания в игру (embedded) и для старых ссылок с #раздел. */}
+      {embedded ? (
+        <div className="cg-nav" role="tablist" aria-label="Разделы карточек">
+          {TABS.map(([id, label], i) => (
+            <button key={id} type="button" role="tab" id={`cg-tab-${id}`} aria-selected={tab === id} tabIndex={tab === id ? 0 : -1} className="cg-tab" onClick={() => pick(id as TabId)} onKeyDown={(e) => onTabKey(e, i)}>
+              <TabIco id={id} size={22} />
+              {label}
+              {badges[id] ? <span className="cg-badge" aria-label={`Новых: ${badges[id]}`}>{badges[id]}</span> : null}
+            </button>
+          ))}
+        </div>
+      ) : tab !== "packs" ? (
+        <button type="button" className="cg-back-packs" onClick={() => pick("packs")}>
+          ← К пакам
+        </button>
+      ) : null}
 
-      <div role="tabpanel" aria-labelledby={`cg-tab-${tab}`} key={tab} className="cg-enter">
+      <div role="tabpanel" aria-labelledby={embedded ? `cg-tab-${tab}` : undefined} key={tab} className="cg-enter">
         {tab === "packs" && <PacksTab s={s} />}
         {tab === "forge" && <ForgeTab s={s} />}
         {tab === "sharpen" && <SharpenTab s={s} />}
