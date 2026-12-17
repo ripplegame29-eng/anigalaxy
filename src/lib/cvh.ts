@@ -15,6 +15,12 @@ import type { CvhPlaylist, CvhStudio } from "@/lib/types";
  *  • браузеру отдаём не подписанный URL, а ссылки на /api/cvh/proxy;
  *  • master-плейлист разбираем здесь же и возвращаем готовые варианты
  *    1080/720/480 — плееру не нужны уровни hls.js.
+ *
+ * CVH иногда отвечает 403 конкретному IP/Referer (видимо, антибот).
+ * Поэтому запрос к их API пробует несколько Referer'ов по очереди, а
+ * если задан CVH_PROXY_BASE (Cloudflare Worker, см.
+ * deploy/cvh-proxy-worker.js) — после прямых попыток повторяет их же
+ * через воркер, у которого другой исходящий IP.
  */
 
 const API_BASE = "https://plapi.cdnvideohub.com/api/v1/player/sv";
@@ -26,11 +32,31 @@ const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
   "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
-const API_HEADERS = {
-  "user-agent": USER_AGENT,
-  referer: "https://animego.org/",
-  accept: "application/json",
-};
+/** Референсы, которыми CVH пользуется публично — пробуем по очереди при 403 */
+const REFERERS = [
+  "https://animego.org/",
+  "https://anilibria.tv/",
+  "https://smotret-anime.ru/",
+] as const;
+
+/** Cloudflare Worker-прокси (см. deploy/cvh-proxy-worker.js), если настроен */
+const PROXY_BASE = process.env.CVH_PROXY_BASE?.trim() || "";
+
+function viaProxy(url: string, referer: string): string {
+  const base = PROXY_BASE.replace(/\/+$/, "");
+  const target = new URL(base);
+  target.searchParams.set("url", url);
+  target.searchParams.set("ref", referer);
+  return target.toString();
+}
+
+function apiHeaders(referer: string): Record<string, string> {
+  return {
+    "user-agent": USER_AGENT,
+    referer,
+    accept: "application/json",
+  };
+}
 
 interface RawCvhItem {
   cvhId?: string;
@@ -74,16 +100,45 @@ function idOf(value: string | number): string {
   return id;
 }
 
+/**
+ * Запрос к API CVH с перебором Referer'ов, а при провале всех — тем же
+ * перебором через прокси-воркер (если он настроен). Бросает последнюю
+ * ошибку, если не получилось ни одним способом.
+ */
 async function cvhJson<T>(url: string): Promise<T> {
-  const response = await fetch(url, {
-    headers: API_HEADERS,
-    cache: "no-store",
-    signal: AbortSignal.timeout(20_000),
-  });
-  if (!response.ok) {
-    throw new Error(`CVH ответил HTTP ${response.status}`);
+  let lastError: unknown;
+
+  const attempt = async (targetUrl: string, referer: string): Promise<T> => {
+    const response = await fetch(targetUrl, {
+      headers: apiHeaders(referer),
+      cache: "no-store",
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!response.ok) {
+      throw new Error(`CVH ответил HTTP ${response.status}`);
+    }
+    return (await response.json()) as T;
+  };
+
+  for (const referer of REFERERS) {
+    try {
+      return await attempt(url, referer);
+    } catch (error) {
+      lastError = error;
+    }
   }
-  return (await response.json()) as T;
+
+  if (PROXY_BASE) {
+    for (const referer of REFERERS) {
+      try {
+        return await attempt(viaProxy(url, referer), referer);
+      } catch (error) {
+        lastError = error;
+      }
+    }
+  }
+
+  throw lastError instanceof Error ? lastError : new Error("CVH недоступен");
 }
 
 function intOr(value: unknown, fallback: number): number {
@@ -201,22 +256,39 @@ function hlsHeaders(url: string): Record<string, string> {
 }
 
 /**
+ * Запрос master m3u8 напрямую, а при сетевой ошибке/4xx-5xx — тот же запрос
+ * через прокси-воркер (если настроен). HLS-хосты (okcdn/vkuser) не привязаны
+ * к Referer так строго, как API, но сеть до них иногда рвётся так же, как до
+ * plapi — проверено логами ECONNRESET/ETIMEDOUT у соседнего источника.
+ */
+async function fetchMaster(masterUrl: string): Promise<{ text: string; base: string }> {
+  const direct = async (url: string): Promise<{ text: string; base: string }> => {
+    const response = await fetch(url, {
+      headers: hlsHeaders(masterUrl),
+      cache: "no-store",
+      redirect: "follow",
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!response.ok) {
+      throw new Error(`CVH master ответил HTTP ${response.status}`);
+    }
+    return { text: await response.text(), base: response.url || url };
+  };
+
+  try {
+    return await direct(masterUrl);
+  } catch (error) {
+    if (!PROXY_BASE) throw error;
+    return direct(viaProxy(masterUrl, `${new URL(masterUrl).origin}/`));
+  }
+}
+
+/**
  * Разбираем master m3u8 на варианты. Так плеер получает отдельные ссылки
  * 1080/720/480 и переключает качество без hls.js-уровней.
  */
 async function resolveVariants(masterUrl: string): Promise<Record<string, string>> {
-  const response = await fetch(masterUrl, {
-    headers: hlsHeaders(masterUrl),
-    cache: "no-store",
-    redirect: "follow",
-    signal: AbortSignal.timeout(20_000),
-  });
-  if (!response.ok) {
-    throw new Error(`CVH master ответил HTTP ${response.status}`);
-  }
-
-  const text = await response.text();
-  const base = response.url || masterUrl;
+  const { text, base } = await fetchMaster(masterUrl);
   const lines = text.split(/\r?\n/);
   const variants: Record<string, string> = {};
 
