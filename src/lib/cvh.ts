@@ -108,31 +108,37 @@ function idOf(value: string | number): string {
 async function cvhJson<T>(url: string): Promise<T> {
   let lastError: unknown;
 
-  const attempt = async (targetUrl: string, referer: string): Promise<T> => {
+  const attempt = async (targetUrl: string, referer: string, label: string): Promise<T> => {
     const response = await fetch(targetUrl, {
       headers: apiHeaders(referer),
       cache: "no-store",
       signal: AbortSignal.timeout(20_000),
     });
     if (!response.ok) {
+      const bodyPreview = await response.text().catch(() => "");
+      console.warn(`[cvh:attempt] ${label} ref=${referer} -> HTTP ${response.status} body=${bodyPreview.slice(0, 200)}`);
       throw new Error(`CVH ответил HTTP ${response.status}`);
     }
+    console.warn(`[cvh:attempt] ${label} ref=${referer} -> OK`);
     return (await response.json()) as T;
   };
 
   for (const referer of REFERERS) {
     try {
-      return await attempt(url, referer);
+      return await attempt(url, referer, "direct");
     } catch (error) {
+      console.warn(`[cvh:attempt] direct ref=${referer} threw`, error instanceof Error ? error.message : error);
       lastError = error;
     }
   }
 
+  console.warn(`[cvh:attempt] PROXY_BASE=${PROXY_BASE ? "set" : "EMPTY"}`);
   if (PROXY_BASE) {
     for (const referer of REFERERS) {
       try {
-        return await attempt(viaProxy(url, referer), referer);
+        return await attempt(viaProxy(url, referer), referer, "proxy");
       } catch (error) {
+        console.warn(`[cvh:attempt] proxy ref=${referer} threw`, error instanceof Error ? error.message : error);
         lastError = error;
       }
     }
@@ -276,10 +282,20 @@ async function fetchMaster(masterUrl: string): Promise<{ text: string; base: str
   };
 
   try {
-    return await direct(masterUrl);
+    const result = await direct(masterUrl);
+    console.warn(`[cvh:master] direct -> OK`);
+    return result;
   } catch (error) {
+    console.warn(`[cvh:master] direct threw`, error instanceof Error ? error.message : error);
     if (!PROXY_BASE) throw error;
-    return direct(viaProxy(masterUrl, `${new URL(masterUrl).origin}/`));
+    try {
+      const result = await direct(viaProxy(masterUrl, `${new URL(masterUrl).origin}/`));
+      console.warn(`[cvh:master] proxy -> OK`);
+      return result;
+    } catch (proxyError) {
+      console.warn(`[cvh:master] proxy threw`, proxyError instanceof Error ? proxyError.message : proxyError);
+      throw proxyError;
+    }
   }
 }
 
